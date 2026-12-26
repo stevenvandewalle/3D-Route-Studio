@@ -3,44 +3,43 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Route Plaque Studio (AMS Lite)</title>
+    <title>3D Route Plaque Studio (Max 4 AMS Kleuren)</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { display: flex; height: 100vh; background: #0f172a; color: #f8fafc; overflow: hidden; }
         
         #sidebar {
-            width: 390px;
+            width: 395px;
             background: #1e293b;
-            padding: 16px 18px;
+            padding: 15px 18px;
             display: flex;
             flex-direction: column;
-            gap: 11px;
+            gap: 10px;
             border-right: 1px solid #334155;
             overflow-y: auto;
             z-index: 10;
         }
-        h1 { font-size: 1.18rem; color: #fc4c02; letter-spacing: -0.01em; }
-        p.sub { font-size: 0.76rem; color: #94a3b8; margin-top: 2px; }
+        h1 { font-size: 1.15rem; color: #fc4c02; letter-spacing: -0.01em; }
+        p.sub { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
         
         .control-group { display: flex; flex-direction: column; gap: 5px; }
-        label { font-size: 0.78rem; font-weight: 600; color: #cbd5e1; display: flex; justify-content: space-between; }
+        label { font-size: 0.77rem; font-weight: 600; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
         
         input[type="file"] {
-            background: #0f172a; padding: 7px; border-radius: 6px;
-            border: 1px dashed #475569; color: #cbd5e1; font-size: 0.76rem; cursor: pointer;
+            background: #0f172a; padding: 6px 8px; border-radius: 6px;
+            border: 1px dashed #475569; color: #cbd5e1; font-size: 0.75rem; cursor: pointer;
         }
         input[type="text"] {
             background: #0f172a; color: #f8fafc; padding: 6px 8px;
-            border-radius: 5px; border: 1px solid #475569; font-size: 0.78rem; width: 100%;
+            border-radius: 5px; border: 1px solid #475569; font-size: 0.77rem; width: 100%;
         }
-        .text-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .text-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
         .text-grid .full { grid-column: 1 / -1; }
 
         select, input[type="range"] { width: 100%; cursor: pointer; }
-        select { background: #0f172a; color: #fff; padding: 7px; border-radius: 6px; border: 1px solid #475569; font-size: 0.8rem; }
+        select { background: #0f172a; color: #fff; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; font-size: 0.78rem; }
         
-        /* 2D Controle-plattegrond */
         #minimapWrap {
             background: #0f172a;
             border: 1px solid #334155;
@@ -49,7 +48,7 @@
             flex-shrink: 0;
         }
         #minimapHeader {
-            font-size: 0.73rem;
+            font-size: 0.72rem;
             color: #94a3b8;
             padding: 4px 10px;
             display: flex;
@@ -57,34 +56,41 @@
             background: #0b1120;
             border-bottom: 1px solid #1e293b;
         }
-        #minimap { width: 100%; height: 140px; z-index: 1; }
+        #minimap { width: 100%; height: 135px; z-index: 1; }
 
-        /* Vormkeuze knoppen */
         .shape-btns { display: flex; gap: 6px; }
         .shape-btn {
-            flex: 1; padding: 7px 4px; background: #0f172a; color: #cbd5e1;
+            flex: 1; padding: 6px 4px; background: #0f172a; color: #cbd5e1;
             border: 1px solid #475569; border-radius: 6px; cursor: pointer;
-            font-size: 0.76rem; font-weight: 600; transition: 0.15s;
+            font-size: 0.75rem; font-weight: 600; transition: 0.15s;
         }
         .shape-btn:hover { border-color: #94a3b8; }
         .shape-btn.active { background: #fc4c02; color: #fff; border-color: #fc4c02; }
+
+        .slider-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #0f172a; padding: 7px 10px; border-radius: 6px; }
+        .slider-duo div { display: flex; flex-direction: column; gap: 3px; }
+        .slider-duo span { font-size: 0.72rem; color: #94a3b8; display: flex; justify-content: space-between; }
 
         .color-row {
             display: flex; align-items: center; justify-content: space-between;
             background: #0f172a; padding: 5px 10px; border-radius: 6px; gap: 8px;
         }
-        .color-row span { font-size: 0.78rem; }
+        .color-row span { font-size: 0.77rem; display: flex; align-items: center; gap: 6px; }
+        .slot-tag {
+            background: #334155; color: #f8fafc; font-size: 0.66rem; font-weight: 700;
+            padding: 1px 5px; border-radius: 4px;
+        }
         .swatches { display: flex; gap: 6px; align-items: center; }
         .swatch {
-            width: 21px; height: 21px; border-radius: 50%; border: 2px solid #475569;
+            width: 20px; height: 20px; border-radius: 50%; border: 2px solid #475569;
             cursor: pointer; transition: transform 0.1s;
         }
         .swatch:hover { transform: scale(1.12); }
         .swatch.active { border-color: #fc4c02; box-shadow: 0 0 0 2px rgba(252,76,2,0.45); }
-        input[type="color"] { border: none; width: 23px; height: 23px; cursor: pointer; background: none; padding: 0; }
+        input[type="color"] { border: none; width: 22px; height: 22px; cursor: pointer; background: none; padding: 0; }
         
         .toggle-row {
-            display: flex; gap: 10px; font-size: 0.76rem; color: #cbd5e1;
+            display: flex; gap: 12px; font-size: 0.75rem; color: #cbd5e1;
             background: #0f172a; padding: 6px 10px; border-radius: 6px; flex-wrap: wrap;
         }
         .toggle-row label { font-weight: 500; gap: 4px; align-items: center; cursor: pointer; }
@@ -92,14 +98,14 @@
         .btn-group { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 4px; }
         .btn {
             padding: 10px; border: none; border-radius: 6px; font-weight: bold;
-            cursor: pointer; transition: 0.2s; font-size: 0.84rem;
+            cursor: pointer; transition: 0.2s; font-size: 0.83rem;
         }
         .btn-primary { background: #fc4c02; color: white; }
         .btn-primary:hover { background: #e04402; }
 
         #statusBadge {
-            display: inline-block; padding: 3px 8px; border-radius: 4px;
-            font-size: 0.72rem; font-weight: 600; background: #334155; color: #e2e8f0;
+            display: inline-block; padding: 2px 8px; border-radius: 4px;
+            font-size: 0.71rem; font-weight: 600; background: #334155; color: #e2e8f0;
         }
         #statusBadge.loading { background: #b45309; color: #fef3c7; }
         #statusBadge.ok { background: #15803d; color: #dcfce7; }
@@ -108,15 +114,15 @@
         #compassBox {
             position: absolute; top: 14px; right: 18px;
             background: rgba(15, 23, 42, 0.88); border: 1px solid #334155;
-            padding: 7px 12px; border-radius: 8px; font-size: 0.76rem; color: #e2e8f0;
+            padding: 7px 12px; border-radius: 8px; font-size: 0.75rem; color: #e2e8f0;
             display: flex; align-items: center; gap: 8px;
         }
         #topViewBtn {
             background: #334155; color: #fff; border: none; padding: 4px 8px;
-            border-radius: 4px; font-size: 0.73rem; cursor: pointer; font-weight: 600;
+            border-radius: 4px; font-size: 0.72rem; cursor: pointer; font-weight: 600;
         }
         #topViewBtn:hover { background: #475569; }
-        #hint { position: absolute; bottom: 14px; right: 18px; font-size: 0.75rem; color: #64748b; pointer-events: none; }
+        #hint { position: absolute; bottom: 14px; right: 18px; font-size: 0.74rem; color: #64748b; pointer-events: none; }
     </style>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -134,7 +140,7 @@
     <div id="sidebar">
         <div>
             <h1>3D Route Plaque Studio</h1>
-            <p class="sub">Echt DEM-terrein (Terrarium) + OSM + Tekstplaket</p>
+            <p class="sub">Strikt 4 AMS-kleuren · Kanalen/Rivieren · Zonder ruisvlekjes</p>
         </div>
 
         <div class="control-group">
@@ -154,7 +160,7 @@
         </div>
 
         <div class="control-group">
-            <label>2. Vorm Plaquette (Noord bovenaan, 6-hoek vlakke onderzijde)</label>
+            <label>2. Vorm & Formaat (6-hoek vlakke onderzijde)</label>
             <div class="shape-btns">
                 <button class="shape-btn active" data-shape="square">Vierkant</button>
                 <button class="shape-btn" data-shape="rect">Rechthoek</button>
@@ -163,80 +169,90 @@
         </div>
 
         <div class="control-group">
-            <label>
-                <span>3. Formaat & Hoogteversterking (Terrein + Pad)</span>
-                <span id="heightVal">1.8x</span>
-            </label>
-            <div style="display:flex; gap:8px; align-items:center;">
-                <select id="sizeSelect" style="width:48%;">
-                    <option value="150">15 cm</option>
-                    <option value="180" selected>18 cm</option>
-                    <option value="220">22 cm (A1)</option>
-                </select>
-                <input type="range" id="heightSlider" min="0.4" max="5.0" step="0.1" value="1.8" style="width:52%;">
+            <div class="slider-duo">
+                <div>
+                    <span>Formaat <strong id="sizeLabel">18 cm</strong></span>
+                    <select id="sizeSelect">
+                        <option value="150">15 cm</option>
+                        <option value="180" selected>18 cm</option>
+                        <option value="220">22 cm (A1)</option>
+                    </select>
+                </div>
+                <div>
+                    <span>Hoogteschaal <strong id="heightVal">1.6x</strong></span>
+                    <input type="range" id="heightSlider" min="0.4" max="5.0" step="0.1" value="1.6">
+                </div>
+                <div>
+                    <span>Lijndikte pad <strong id="routeWidthVal">0.9 mm</strong></span>
+                    <input type="range" id="routeWidthSlider" min="0.5" max="1.8" step="0.1" value="0.9">
+                </div>
+                <div>
+                    <span>Vlekjes-filter <strong id="filterVal">Strak</strong></span>
+                    <input type="range" id="minAreaSlider" min="1" max="18" step="1" value="7">
+                </div>
             </div>
         </div>
 
         <div class="control-group">
-            <label>4. Omgevingslagen tonen (OSM)</label>
+            <label>3. Omgevingslagen (grote zones & kanalen)</label>
             <div class="toggle-row">
-                <label><input type="checkbox" id="togWater" checked> Water</label>
-                <label><input type="checkbox" id="togNature" checked> Natuur</label>
-                <label><input type="checkbox" id="togCity" checked> Stad/Gebouwen</label>
+                <label><input type="checkbox" id="togWater" checked> Water & Kanalen</label>
+                <label><input type="checkbox" id="togNature" checked> Bossen & Parken</label>
+                <label><input type="checkbox" id="togCity" checked> Stadszones (reliëf)</label>
             </div>
         </div>
 
         <div class="control-group">
-            <label>5. AMS Kleuren (Plaquette, Water, Natuur, Route)</label>
+            <label>4. Bambu AMS Lite Kleuren (Exact max. 4 kleuren)</label>
             <div class="color-row">
-                <span>Plaquette / Stad / Terrein</span>
+                <span><b class="slot-tag">AMS 1</b> Plaquette / Terrein / Stad</span>
                 <div class="swatches">
-                    <div class="swatch active" style="background:#f3efe6;" title="Steenwit / Warm Wit" data-target="city" data-color="#f3efe6"></div>
-                    <div class="swatch" style="background:#e3d2b4;" title="Zand / Beige" data-target="city" data-color="#e3d2b4"></div>
-                    <div class="swatch" style="background:#27272a;" title="Zwart / Antraciet" data-target="city" data-color="#27272a"></div>
+                    <div class="swatch active" style="background:#f3efe6;" title="Wit / Steenwit" data-target="city" data-color="#f3efe6"></div>
+                    <div class="swatch" style="background:#e3d2b4;" title="Beige" data-target="city" data-color="#e3d2b4"></div>
+                    <div class="swatch" style="background:#232326;" title="Zwart" data-target="city" data-color="#232326"></div>
                 </div>
             </div>
             <div class="color-row">
-                <span>Water</span>
+                <span><b class="slot-tag">AMS 2</b> Water & Kanalen</span>
                 <div class="swatches">
                     <div class="swatch active" style="background:#2563eb;" title="Blauw" data-target="water" data-color="#2563eb"></div>
                     <input type="color" id="waterColor" value="#2563eb">
                 </div>
             </div>
             <div class="color-row">
-                <span>Natuur</span>
+                <span><b class="slot-tag">AMS 3</b> Natuur & Bossen</span>
                 <div class="swatches">
-                    <div class="swatch active" style="background:#2e7d32;" title="Bosgroen" data-target="nature" data-color="#2e7d32"></div>
+                    <div class="swatch active" style="background:#2e7d32;" title="Groen" data-target="nature" data-color="#2e7d32"></div>
                     <input type="color" id="natureColor" value="#2e7d32">
                 </div>
             </div>
             <div class="color-row">
-                <span>Route & Tekst</span>
+                <span><b class="slot-tag">AMS 4</b> Route + Alle Tekst</span>
                 <div class="swatches">
-                    <div class="swatch active" style="background:#fc4c02;" title="Strava Oranje" data-target="route" data-color="#fc4c02"></div>
+                    <div class="swatch active" style="background:#fc4c02;" title="Oranje" data-target="route" data-color="#fc4c02"></div>
                     <div class="swatch" style="background:#dc2626;" title="Rood" data-target="route" data-color="#dc2626"></div>
                 </div>
             </div>
         </div>
 
         <div class="control-group">
-            <label>6. Gepersonaliseerd Tekstpaneel (3D-reliëf onderaan)</label>
+            <label>5. Tekstpaneel (in dezelfde kleur als AMS 4)</label>
             <div class="text-grid">
-                <input type="text" id="txtTitle" class="full" value="ULTRA TRAIL MONT BLANC" placeholder="Titel van activiteit">
-                <input type="text" id="txtStats" class="full" value="42.2 KM  ·  03:45:12  ·  +1480 M" placeholder="Afstand · Tijd · Hoogte">
+                <input type="text" id="txtTitle" class="full" value="MORNING RUN" placeholder="Titel van activiteit">
+                <input type="text" id="txtStats" class="full" value="20.85 KM  ·  01:44:46  ·  +38 M" placeholder="Afstand · Tijd · Hoogte">
                 <input type="text" id="txtRunner" value="S. VANDEWALLE" placeholder="Naam atleet">
-                <input type="text" id="txtDate" value="26 DECEMBER 2026" placeholder="Datum">
+                <input type="text" id="txtDate" value="11 OKTOBER 2026" placeholder="Datum">
             </div>
         </div>
 
         <div class="btn-group">
-            <button class="btn btn-primary" id="exportBtn">Download Volledige Plaquette (.STL)</button>
+            <button class="btn btn-primary" id="exportBtn">Download Plaquette (.STL · Max 4 kleuren)</button>
         </div>
     </div>
 
     <div id="viewer">
         <div id="compassBox">
-            <span>⬆ <strong>NOORD</strong> ligt altijd bovenaan</span>
+            <span>⬆ <strong>NOORD</strong> ligt altijd bovenaan · <strong>Max 4 kleuren</strong></span>
             <button id="topViewBtn">Recht van boven</button>
         </div>
         <div id="hint">Muis: Draaien (links) · Zoomen (scroll) · Slepen (rechts)</div>
@@ -250,9 +266,9 @@
         import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 
         // =====================================================================
-        // 1. 2D CONTROLEKAART (LEAFLET - NOORD BOVENAAN)
+        // 1. 2D CONTROLEKAART (LEAFLET)
         // =====================================================================
-        const map2d = L.map('minimap', { zoomControl: false, attributionControl: false }).setView([45.92, 6.87], 12);
+        const map2d = L.map('minimap', { zoomControl: false, attributionControl: false }).setView([50.935, 5.38], 12);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map2d);
         const mapLayerGroup = L.layerGroup().addTo(map2d);
 
@@ -260,40 +276,31 @@
             mapLayerGroup.clearLayers();
             if (currentPoints.length < 2) return;
 
-            currentEnv.water.forEach(p => {
-                L.polygon(p.pts.map(pt => [pt.lat, pt.lon]), { color: '#2563eb', weight: 1, fillOpacity: 0.35 }).addTo(mapLayerGroup);
+            currentEnv.waterPolys.forEach(p => {
+                L.polygon(p.pts.map(pt => [pt.lat, pt.lon]), { color: '#2563eb', weight: 1, fillOpacity: 0.4 }).addTo(mapLayerGroup);
             });
-            currentEnv.nature.forEach(p => {
+            currentEnv.waterLines.forEach(l => {
+                L.polyline(l.pts.map(pt => [pt.lat, pt.lon]), { color: '#2563eb', weight: 3, opacity: 0.85 }).addTo(mapLayerGroup);
+            });
+            currentEnv.naturePolys.forEach(p => {
                 L.polygon(p.pts.map(pt => [pt.lat, pt.lon]), { color: '#16a34a', weight: 1, fillOpacity: 0.25 }).addTo(mapLayerGroup);
             });
 
             const latlngs = currentPoints.map(p => [p.lat, p.lon]);
-            const polyLine = L.polyline(latlngs, { color: '#fc4c02', weight: 3.5 }).addTo(mapLayerGroup);
-            L.circleMarker(latlngs[0], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#16a34a', fillOpacity: 1 }).addTo(mapLayerGroup);
-            L.circleMarker(latlngs[latlngs.length - 1], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#dc2626', fillOpacity: 1 }).addTo(mapLayerGroup);
-            map2d.fitBounds(polyLine.getBounds(), { padding: [14, 14] });
+            const polyLine = L.polyline(latlngs, { color: '#fc4c02', weight: 3 }).addTo(mapLayerGroup);
+            L.circleMarker(latlngs[0], { radius: 4.5, color: '#fff', weight: 1.5, fillColor: '#16a34a', fillOpacity: 1 }).addTo(mapLayerGroup);
+            L.circleMarker(latlngs[latlngs.length - 1], { radius: 4.5, color: '#fff', weight: 1.5, fillColor: '#dc2626', fillOpacity: 1 }).addTo(mapLayerGroup);
+            map2d.fitBounds(polyLine.getBounds(), { padding: [12, 12] });
         }
 
         // =====================================================================
-        // 2. THREE.JS SCENE SETUP (MET SCHERPE RELIEF-BELICHTING ZOALS FOTO)
+        // 2. THREE.JS SCENE & EXACT 4 AMS MATERIALEN
         // =====================================================================
         const viewer = document.getElementById('viewer');
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x0f172a);
 
         const camera = new THREE.PerspectiveCamera(40, viewer.clientWidth / viewer.clientHeight, 1, 3000);
-        // Camera kijkt vanaf Zuid (+Z) omhoog naar het model zodat NOORD (-Z) exact BOVENAAN ligt!
-        function setStandardCameraView(topDown = false) {
-            if (topDown) {
-                camera.position.set(0, 310, 0.01);
-            } else {
-                camera.position.set(0, 215, 195);
-            }
-            camera.up.set(0, 1, 0);
-            controls.target.set(0, 4, 0);
-            controls.update();
-        }
-
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(viewer.clientWidth, viewer.clientHeight);
         renderer.shadowMap.enabled = true;
@@ -302,14 +309,23 @@
 
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
-        setStandardCameraView(false);
 
+        function setStandardCameraView(topDown = false) {
+            if (topDown) {
+                camera.position.set(0, 310, 0.01);
+            } else {
+                camera.position.set(0, 215, 190);
+            }
+            camera.up.set(0, 1, 0);
+            controls.target.set(0, 4, 0);
+            controls.update();
+        }
+        setStandardCameraView(false);
         document.getElementById('topViewBtn').addEventListener('click', () => setStandardCameraView(true));
 
-        // Strijklicht van linksboven (Noordwest) voor dramatische bergschaduwen zoals op de foto
-        scene.add(new THREE.AmbientLight(0xffffff, 0.52));
+        scene.add(new THREE.AmbientLight(0xffffff, 0.54));
         const sunLight = new THREE.DirectionalLight(0xfffaf0, 1.45);
-        sunLight.position.set(-160, 220, -140);
+        sunLight.position.set(-150, 220, -140);
         sunLight.castShadow = true;
         sunLight.shadow.mapSize.width = 2048;
         sunLight.shadow.mapSize.height = 2048;
@@ -319,53 +335,36 @@
         sunLight.shadow.camera.bottom = -160;
         scene.add(sunLight);
 
-        const fillLight = new THREE.DirectionalLight(0xcbd5e1, 0.45);
-        fillLight.position.set(140, 120, 160);
+        const fillLight = new THREE.DirectionalLight(0xcbd5e1, 0.42);
+        fillLight.position.set(140, 110, 160);
         scene.add(fillLight);
 
         const printGroup = new THREE.Group();
         scene.add(printGroup);
 
-        // Materialen
-        const plaqueMat   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.72 });
-        const terrainMat  = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.82, flatShading: true });
-        const buildingMat = new THREE.MeshStandardMaterial({ color: 0xe7e0d2, roughness: 0.55 });
-        const waterMat    = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.28 });
-        const natureMat   = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.78 });
-        const routeMat    = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.35 });
-        const textMat     = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+        // STRIKT MAXIMAAL 4 KLEUREN VOOR BAMBU LAB A1 AMS LITE:
+        // Slot 1: Basis (Plaquette + Terrein + Stadszones hebben EXACT dezelfde kleur, alleen 3D-hoogteverschil geeft schaduw!)
+        const slot1BaseMat   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.78, flatShading: true });
+        // Slot 2: Water & Kanalen (Blauw)
+        const slot2WaterMat  = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.28 });
+        // Slot 3: Natuur & Bossen (Groen)
+        const slot3NatureMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.76 });
+        // Slot 4: Route + Alle Tekst (Oranje of Rood)
+        const slot4RouteMat  = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.35 });
 
-        function applyPlaqueTheme(hexStr) {
-            const col = new THREE.Color(hexStr);
-            plaqueMat.color.copy(col);
-            terrainMat.color.copy(col);
-            const bld = col.clone();
-            if (col.r < 0.25) {
-                bld.offsetHSL(0, 0, 0.12);
-                textMat.color.set(0xf8fafc); // witte tekst op zwarte plaquette
-            } else {
-                bld.offsetHSL(0, 0, -0.06);
-                textMat.color.set(0x18181b); // donkere tekst op witte/beige plaquette
-            }
-            buildingMat.color.copy(bld);
-        }
-        applyPlaqueTheme('#f3efe6');
-
-        // Laad 3D Font voor de tekst op het plaket
         let loadedFont = null;
-        const fontLoader = new FontLoader();
-        fontLoader.load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', (font) => {
+        new FontLoader().load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', (font) => {
             loadedFont = font;
             rebuildModel();
         });
 
         // =====================================================================
-        // 3. STATE & TERRARIUM HOOGTEKAART (UIT TRAILPRINT3D ELEVATION.PY)
+        // 3. STATE & TERRARIUM DEM-HOOGTEKAART
         // =====================================================================
         let currentPoints = [];
-        let currentEnv = { water: [], nature: [], city: [] };
-        let currentShape = 'square'; // 'square' | 'rect' | 'hex'
-        let demGrid = null; // { cols, rows, values, minEle, maxEle, minLat, maxLat, minLon, maxLon }
+        let currentEnv = { waterPolys: [], waterLines: [], naturePolys: [], cityPolys: [] };
+        let currentShape = 'square';
+        let demGrid = null;
 
         const statusBadge = document.getElementById('statusBadge');
         function setStatus(text, type = "") {
@@ -373,13 +372,13 @@
             statusBadge.className = type;
         }
 
-        // Exacte Web-Mercator tile formules uit TrailPrint3D/utils/elevation.py
         function lonLatToPixelXY(lon, lat, zoom) {
             const n = Math.pow(2, zoom);
             const latRad = lat * Math.PI / 180;
-            const xFloat = (lon + 180.0) / 360.0 * n * 256.0;
-            const yFloat = (1.0 - Math.log(Math.tan(latRad) + 1.0 / Math.cos(latRad)) / Math.PI) / 2.0 * n * 256.0;
-            return { x: xFloat, y: yFloat };
+            return {
+                x: (lon + 180.0) / 360.0 * n * 256.0,
+                y: (1.0 - Math.log(Math.tan(latRad) + 1.0 / Math.cos(latRad)) / Math.PI) / 2.0 * n * 256.0
+            };
         }
 
         function loadTerrariumTileImage(zoom, xtile, ytile) {
@@ -398,12 +397,8 @@
             });
         }
 
-        // Haal echt 3D DEM-hoogteraster op voor het volledige kaartgebied (net als TrailPrint3D TERRAIN-TILES)
-        async function fetchRealTerrariumDEM(bounds, cols = 110, rows = 110) {
-            const latSpan = bounds.maxLat - bounds.minLat;
-            const lonSpan = bounds.maxLon - bounds.minLon;
-            const maxSpan = Math.max(latSpan, lonSpan);
-            // Kies optimaal zoomniveau (11-13) zodat we hoog detail hebben met weinig tegels
+        async function fetchRealTerrariumDEM(bounds, cols = 104, rows = 104) {
+            const maxSpan = Math.max(bounds.maxLat - bounds.minLat, bounds.maxLon - bounds.minLon);
             let zoom = 12;
             if (maxSpan > 0.35) zoom = 10;
             else if (maxSpan > 0.15) zoom = 11;
@@ -411,7 +406,6 @@
 
             const pNW = lonLatToPixelXY(bounds.minLon, bounds.maxLat, zoom);
             const pSE = lonLatToPixelXY(bounds.maxLon, bounds.minLat, zoom);
-
             const minTx = Math.floor(pNW.x / 256), maxTx = Math.floor(pSE.x / 256);
             const minTy = Math.floor(pNW.y / 256), maxTy = Math.floor(pSE.y / 256);
 
@@ -429,39 +423,52 @@
             }
             await Promise.all(promises);
 
-            const values = new Float32Array(cols * rows);
-            let minEle = Infinity, maxEle = -Infinity;
-
+            const raw = new Float32Array(cols * rows);
             for (let r = 0; r < rows; r++) {
-                // r = 0 is NOORD (maxLat), r = rows-1 is ZUID (minLat)
                 const lat = bounds.maxLat - (r / (rows - 1)) * (bounds.maxLat - bounds.minLat);
                 for (let c = 0; c < cols; c++) {
                     const lon = bounds.minLon + (c / (cols - 1)) * (bounds.maxLon - bounds.minLon);
                     const px = lonLatToPixelXY(lon, lat, zoom);
-                    const tx = Math.floor(px.x / 256);
-                    const ty = Math.floor(px.y / 256);
+                    const tx = Math.floor(px.x / 256), ty = Math.floor(px.y / 256);
                     const tile = tileCache[`${tx}_${ty}`];
                     let ele = 0;
                     if (tile) {
                         const lx = Math.min(255, Math.max(0, Math.floor(px.x - tx * 256)));
                         const ly = Math.min(255, Math.max(0, Math.floor(px.y - ty * 256)));
                         const idx = (ly * 256 + lx) * 4;
-                        // Terrarium formule uit TrailPrint3D: (R * 256 + G + B / 256) - 32768
                         ele = (tile[idx] * 256 + tile[idx + 1] + tile[idx + 2] / 256) - 32768;
                     }
                     if (ele < -500 || isNaN(ele)) ele = 0;
-                    values[r * cols + c] = ele;
-                    if (ele < minEle) minEle = ele;
-                    if (ele > maxEle) maxEle = ele;
+                    raw[r * cols + c] = ele;
+                }
+            }
+
+            // Licht 3x3 box-filter zodat boomtoppen/ruis in vlakke gebieden (zoals Limburg 26m-58m) strak ogen
+            const values = new Float32Array(cols * rows);
+            let minEle = Infinity, maxEle = -Infinity;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    let sum = 0, cnt = 0;
+                    for (let dr = -1; dr <= 1; dr++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            const nr = r + dr, nc = c + dc;
+                            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                                sum += raw[nr * cols + nc];
+                                cnt++;
+                            }
+                        }
+                    }
+                    const val = sum / cnt;
+                    values[r * cols + c] = val;
+                    if (val < minEle) minEle = val;
+                    if (val > maxEle) maxEle = val;
                 }
             }
 
             return { cols, rows, values, minEle, maxEle, ...bounds };
         }
 
-        // Bilineaire interpolatie op het echte DEM-raster
         function sampleDEMNormalized(normX, normZ) {
-            // normX in [-0.5, 0.5] (West -> Oost), normZ in [-0.5, 0.5] (-0.5 = Noord, +0.5 = Zuid)
             if (!demGrid) return 0;
             const u = Math.min(1, Math.max(0, normX + 0.5)) * (demGrid.cols - 1);
             const v = Math.min(1, Math.max(0, normZ + 0.5)) * (demGrid.rows - 1);
@@ -474,49 +481,211 @@
             const v01 = demGrid.values[r1 * demGrid.cols + c0];
             const v11 = demGrid.values[r1 * demGrid.cols + c1];
 
-            const top = v00 * (1 - tu) + v10 * tu;
-            const bot = v01 * (1 - tu) + v11 * tu;
-            const ele = top * (1 - tv) + bot * tv;
-            const span = Math.max(8, demGrid.maxEle - demGrid.minEle);
+            const ele = (v00 * (1 - tu) + v10 * tu) * (1 - tv) + (v01 * (1 - tu) + v11 * tu) * tv;
+            const span = Math.max(10, demGrid.maxEle - demGrid.minEle);
             return (ele - demGrid.minEle) / span;
         }
 
         // =====================================================================
-        // 4. POLYGON CLIPPING (SUTHERLAND-HODGMAN) ZODAT ALLES EXACT IN DE VORM PAST
+        // 4. OSM OPHALEN INCLUSIEF KANALEN, RIVIEREN, MULTIPOLYGONEN & STADSZONES
         // =====================================================================
+        // Verbind losse outer-ways van een OSM multipolygon relation (zoals het Albertkanaal of grote vijvercomplexen) tot gesloten ringen
+        function stitchRelationOuterRings(members) {
+            const segments = [];
+            (members || []).forEach(m => {
+                if (m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry && m.geometry.length >= 2) {
+                    segments.push(m.geometry.map(g => ({ lat: g.lat, lon: g.lon })));
+                }
+            });
+            const rings = [];
+            const eps = 1e-5;
+            const samePt = (a, b) => Math.abs(a.lat - b.lat) < eps && Math.abs(a.lon - b.lon) < eps;
+
+            while (segments.length > 0) {
+                let current = segments.shift();
+                let merged = true;
+                while (merged) {
+                    merged = false;
+                    for (let i = 0; i < segments.length; i++) {
+                        const seg = segments[i];
+                        const head = current[0], tail = current[current.length - 1];
+                        if (samePt(tail, seg[0])) {
+                            current = current.concat(seg.slice(1));
+                            segments.splice(i, 1);
+                            merged = true;
+                            break;
+                        } else if (samePt(tail, seg[seg.length - 1])) {
+                            current = current.concat(seg.slice(0, -1).reverse());
+                            segments.splice(i, 1);
+                            merged = true;
+                            break;
+                        } else if (samePt(head, seg[seg.length - 1])) {
+                            current = seg.slice(0, -1).concat(current);
+                            segments.splice(i, 1);
+                            merged = true;
+                            break;
+                        } else if (samePt(head, seg[0])) {
+                            current = seg.slice(1).reverse().concat(current);
+                            segments.splice(i, 1);
+                            merged = true;
+                            break;
+                        }
+                    }
+                }
+                if (current.length >= 3) rings.push(current);
+            }
+            return rings;
+        }
+
+        async function fetchEnvironmentOSM(bounds) {
+            const bbox = `${bounds.minLat},${bounds.minLon},${bounds.maxLat},${bounds.maxLon}`;
+            // Gebaseerd op TrailPrint3D/utils/osm.py:
+            // - WATER: natural=water (way+relation), water~canal|river|lake (way+relation), waterway~canal|river (lijn + oever)
+            // - FOREST/PARK: grotere bossen en parken (way+relation), GEEN kleine grasveldjes of achtertuinen
+            // - CITY: landuse~residential|urban|commercial|industrial (aaneengesloten stadszones i.p.v. duizend losse kruimelhuisjes!)
+            const query = `
+                [out:json][timeout:30];
+                (
+                  way["natural"="water"](${bbox});
+                  relation["natural"="water"](${bbox});
+                  way["water"~"river|canal|lake|reservoir|basin"](${bbox});
+                  relation["water"~"river|canal|lake|reservoir|basin"](${bbox});
+                  way["waterway"~"canal|river|riverbank"](${bbox});
+                  way["landuse"="forest"](${bbox});
+                  relation["landuse"="forest"](${bbox});
+                  way["natural"="wood"](${bbox});
+                  relation["natural"="wood"](${bbox});
+                  way["leisure"="park"](${bbox});
+                  way["landuse"~"residential|commercial|industrial"](${bbox});
+                );
+                out body geom;
+            `;
+            try {
+                const res = await fetch("https://overpass-api.de/api/interpreter", {
+                    method: "POST",
+                    body: query
+                });
+                const data = await res.json();
+                const waterPolys = [], waterLines = [], naturePolys = [], cityPolys = [];
+
+                (data.elements || []).forEach(el => {
+                    const tags = el.tags || {};
+                    const isWaterArea = tags.natural === "water" || tags.waterway === "riverbank" ||
+                                        /river|canal|lake|reservoir|basin/.test(tags.water || "");
+                    const isWaterLine = (tags.waterway === "canal" || tags.waterway === "river") && tags.waterway !== "riverbank";
+                    const isNature = tags.landuse === "forest" || tags.natural === "wood" || tags.leisure === "park";
+                    const isCity = /residential|commercial|industrial/.test(tags.landuse || "");
+
+                    if (el.type === "way" && el.geometry && el.geometry.length >= 2) {
+                        const pts = el.geometry.map(g => ({ lat: g.lat, lon: g.lon }));
+                        const first = pts[0], last = pts[pts.length - 1];
+                        const isClosed = pts.length >= 4 && Math.abs(first.lat - last.lat) < 1e-5 && Math.abs(first.lon - last.lon) < 1e-5;
+
+                        if (isWaterLine && !isClosed) {
+                            // Kanaal of rivier als hartlijn -> wordt op het model een strakke doorlopende blauwe waterbaan!
+                            const widthM = tags.waterway === "canal" ? 55 : 35;
+                            waterLines.push({ pts, widthM });
+                        } else if (isWaterArea && pts.length >= 3) {
+                            waterPolys.push({ pts });
+                        } else if (isNature && pts.length >= 3) {
+                            naturePolys.push({ pts });
+                        } else if (isCity && pts.length >= 3) {
+                            cityPolys.push({ pts });
+                        }
+                    } else if (el.type === "relation" && el.members) {
+                        const rings = stitchRelationOuterRings(el.members);
+                        rings.forEach(pts => {
+                            if (isWaterArea) waterPolys.push({ pts });
+                            else if (isNature) naturePolys.push({ pts });
+                        });
+                    }
+                });
+
+                currentEnv = { waterPolys, waterLines, naturePolys, cityPolys };
+            } catch (e) {
+                console.warn("OSM fout:", e);
+            }
+        }
+
+        // =====================================================================
+        // 5. GEOMETRIE HELPERS: CLIPPING, OPPERVLAKTE-FILTER & WATER/PAD-LINTEN
+        // =====================================================================
+        function polygonArea2D(poly) {
+            let area = 0;
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                area += (poly[j].x + poly[i].x) * (poly[j].z - poly[i].z);
+            }
+            return Math.abs(area) * 0.5;
+        }
+
+        // Vereenvoudig polyline lichtjes (Ramer-Douglas-Peuckerachtig afstandfilter) zodat ribbels verdwijnen
+        function simplifyXZPath(pts, minDist = 0.7) {
+            if (pts.length <= 2) return pts;
+            const out = [pts[0]];
+            for (let i = 1; i < pts.length - 1; i++) {
+                const last = out[out.length - 1];
+                if (Math.hypot(pts[i].x - last.x, pts[i].z - last.z) >= minDist) {
+                    out.push(pts[i]);
+                }
+            }
+            out.push(pts[pts.length - 1]);
+            return out;
+        }
+
         function clipPolygonHalfPlane(poly, nx, nz, d) {
-            // Houd punten waar nx*x + nz*z <= d
             const out = [];
             for (let i = 0; i < poly.length; i++) {
                 const curr = poly[i];
                 const prev = poly[(i + poly.length - 1) % poly.length];
                 const cVal = nx * curr.x + nz * curr.z - d;
                 const pVal = nx * prev.x + nz * prev.z - d;
-                const cIn = cVal <= 0;
-                const pIn = pVal <= 0;
+                const cIn = cVal <= 0, pIn = pVal <= 0;
                 if (cIn !== pIn) {
                     const t = pVal / (pVal - cVal);
-                    out.push({
-                        x: prev.x + (curr.x - prev.x) * t,
-                        z: prev.z + (curr.z - prev.z) * t
-                    });
+                    out.push({ x: prev.x + (curr.x - prev.x) * t, z: prev.z + (curr.z - prev.z) * t });
                 }
                 if (cIn) out.push(curr);
             }
             return out;
         }
 
-        // Geeft de binnenruimte (kaartvenster) en buitenvorm van de plaquette terug
-        // BELANGRIJK: Bij 'hex' zijn hoekpunten op 0°, 60°, 120°, 180°, 240°, 300°
-        // Daardoor liggen bovenkant (-Z, Noord) en onderkant (+Z, Zuid) ALTIJD als een VLAKKE ZIJDE!
+        // Snijd een open lijn (zoals een kanaal of route) exact op het kaartvenster in één of meer segmenten
+        function clipPolylineToMapWindow(ptsXZ, m, shapeType) {
+            if (ptsXZ.length < 2) return [];
+            // Subdivideer lange lijnstukken zodat het snijpunt bij de rand exact op de grens ligt
+            const dense = [];
+            for (let i = 0; i < ptsXZ.length - 1; i++) {
+                const a = ptsXZ[i], b = ptsXZ[i + 1];
+                const dist = Math.hypot(b.x - a.x, b.z - a.z);
+                const steps = Math.max(1, Math.ceil(dist / 1.5));
+                for (let s = 0; s < steps; s++) {
+                    const t = s / steps;
+                    dense.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+                }
+            }
+            dense.push(ptsXZ[ptsXZ.length - 1]);
+
+            const segments = [];
+            let currSeg = [];
+            dense.forEach(pt => {
+                if (isPointInMapWindow(pt.x, pt.z, m, shapeType)) {
+                    currSeg.push(pt);
+                } else {
+                    if (currSeg.length >= 2) segments.push(currSeg);
+                    currSeg = [];
+                }
+            });
+            if (currSeg.length >= 2) segments.push(currSeg);
+            return segments;
+        }
+
         function getPlaqueMetrics(plateSize, shapeType) {
             const border = 3.2;
             if (shapeType === 'hex') {
                 const outerR = plateSize / 2;
-                const outerApothem = outerR * Math.cos(Math.PI / 6); // afstand centrum tot vlakke boven/onderzijde
+                const outerApothem = outerR * Math.cos(Math.PI / 6);
                 const innerR = outerR - border * 1.15;
                 const innerApothem = innerR * Math.cos(Math.PI / 6);
-                // Onderste ~24% van de binnen-6-hoek wordt het vlakke tekstpaneel
                 const splitZ = innerApothem * 0.44;
                 return {
                     outerR, outerApothem, innerR, innerApothem,
@@ -530,7 +699,7 @@
             const outerHalfH = shapeType === 'rect' ? (plateSize * 0.72) / 2 : plateSize / 2;
             const innerHalfW = outerHalfW - border;
             const innerHalfH = outerHalfH - border;
-            const splitZ = innerHalfH * 0.46; // Kaart boven (Noord), Tekststrook onder (Zuid)
+            const splitZ = innerHalfH * 0.46;
             return {
                 outerHalfW, outerHalfH, innerHalfW, innerHalfH,
                 halfW: innerHalfW, halfH: innerHalfH,
@@ -542,12 +711,10 @@
 
         function clipPolyToMapWindow(polyXZ, m, shapeType) {
             let p = polyXZ;
-            // Snijd af op bovenkant en onderkant (scheidingslijn voor tekstpaneel)
-            p = clipPolygonHalfPlane(p, 0, -1, -m.mapMinZ); // z >= mapMinZ
-            p = clipPolygonHalfPlane(p, 0,  1,  m.mapMaxZ); // z <= mapMaxZ
+            p = clipPolygonHalfPlane(p, 0, -1, -m.mapMinZ);
+            p = clipPolygonHalfPlane(p, 0,  1,  m.mapMaxZ);
+            if (p.length < 3) return [];
             if (shapeType === 'hex') {
-                // 6 zijden van flat-top/flat-bottom hexagon (hoeken op 0, 60, 120, 180, 240, 300 graden)
-                // Normalen staan op 30, 90, 150, 210, 270, 330 graden met afstand innerApothem
                 for (let k = 0; k < 6; k++) {
                     const ang = (Math.PI / 6) + k * (Math.PI / 3);
                     p = clipPolygonHalfPlane(p, Math.cos(ang), Math.sin(ang), m.innerApothem);
@@ -561,7 +728,7 @@
         }
 
         function isPointInMapWindow(x, z, m, shapeType) {
-            if (z < m.mapMinZ || z > m.mapMaxZ) return false;
+            if (z < m.mapMinZ - 0.05 || z > m.mapMaxZ + 0.05) return false;
             if (shapeType === 'hex') {
                 for (let k = 0; k < 6; k++) {
                     const ang = (Math.PI / 6) + k * (Math.PI / 3);
@@ -572,8 +739,62 @@
             return Math.abs(x) <= m.innerHalfW + 0.05;
         }
 
+        // Bouw een SCHERP 3D-lint (voor zowel het haarscherpe oranje pad als doorlopende blauwe kanalen/rivieren!)
+        function buildSharpDrapedRibbon(ptsXZ, widthMM, topOffsetMM, depthBelowMM, terrainYAtXZ) {
+            if (ptsXZ.length < 2) return null;
+            const halfW = widthMM / 2;
+            const positions = [];
+            const indices = [];
+
+            for (let i = 0; i < ptsXZ.length; i++) {
+                const curr = ptsXZ[i];
+                const prev = ptsXZ[Math.max(0, i - 1)];
+                const next = ptsXZ[Math.min(ptsXZ.length - 1, i + 1)];
+
+                let dx = next.x - prev.x;
+                let dz = next.z - prev.z;
+                const len = Math.hypot(dx, dz) || 1;
+                dx /= len; dz /= len;
+
+                // Normaal loodrecht in XZ-vlak (met miter-beperking zodat scherpe bochten niet uitsteken)
+                const nx = -dz * halfW;
+                const nz =  dx * halfW;
+
+                const ty = terrainYAtXZ(curr.x, curr.z);
+                const topY = ty + topOffsetMM;
+                const botY = ty - depthBelowMM;
+
+                positions.push(
+                    curr.x + nx, botY, curr.z + nz, // 0: bottom-left
+                    curr.x + nx, topY, curr.z + nz, // 1: top-left
+                    curr.x - nx, topY, curr.z - nz, // 2: top-right
+                    curr.x - nx, botY, curr.z - nz  // 3: bottom-right
+                );
+            }
+
+            for (let i = 0; i < ptsXZ.length - 1; i++) {
+                const a = i * 4, b = (i + 1) * 4;
+                indices.push(
+                    a, b, b + 1, a, b + 1, a + 1,             // linkerwand
+                    a + 1, b + 1, b + 2, a + 1, b + 2, a + 2, // bovenzijde
+                    a + 2, b + 2, b + 3, a + 2, b + 3, a + 3, // rechterwand
+                    a + 3, b + 3, b, a + 3, b, a              // onderzijde
+                );
+            }
+            // Begin- en eindvlakken sluiten
+            indices.push(0, 1, 2, 0, 2, 3);
+            const last = (ptsXZ.length - 1) * 4;
+            indices.push(last, last + 2, last + 1, last, last + 3, last + 2);
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geo.setIndex(indices);
+            geo.computeVertexNormals();
+            return geo;
+        }
+
         // =====================================================================
-        // 5. BEREKEN KAART-BOUNDS MET COS(LAT) SCHAAL & NOORD ALTIJD BOVENAAN
+        // 6. KAART-BOUNDS & GPX STATISTIEKEN
         // =====================================================================
         function computeGeoWindowBounds(pts, mapAspectWOverH) {
             let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
@@ -589,7 +810,6 @@
             let latSpan = (maxLat - minLat) * 1.24 || 0.008;
             let lonSpan = (maxLon - minLon) * 1.24 || 0.008;
 
-            // Zorg dat de geografische breedte/hoogte in meters exact past bij het kaartvenster zonder vervorming!
             const geoMeterAspect = (lonSpan * cosLat) / latSpan;
             if (geoMeterAspect > mapAspectWOverH) {
                 latSpan = (lonSpan * cosLat) / mapAspectWOverH;
@@ -598,65 +818,16 @@
             }
 
             const midLon = (minLon + maxLon) / 2;
+            const mapWidthMeters = lonSpan * cosLat * 111320;
             return {
                 minLat: midLat - latSpan / 2,
                 maxLat: midLat + latSpan / 2,
                 minLon: midLon - lonSpan / 2,
                 maxLon: midLon + lonSpan / 2,
-                midLat, midLon, latSpan, lonSpan, cosLat
+                midLat, midLon, latSpan, lonSpan, cosLat, mapWidthMeters
             };
         }
 
-        // =====================================================================
-        // 6. OPENSTREETMAP OMGEVING OPHALEN
-        // =====================================================================
-        async function fetchEnvironmentOSM(bounds) {
-            const bbox = `${bounds.minLat},${bounds.minLon},${bounds.maxLat},${bounds.maxLon}`;
-            const query = `
-                [out:json][timeout:25];
-                (
-                  way["natural"="water"](${bbox});
-                  way["waterway"="riverbank"](${bbox});
-                  way["landuse"="forest"](${bbox});
-                  way["natural"="wood"](${bbox});
-                  way["leisure"="park"](${bbox});
-                  way["building"](${bbox});
-                );
-                out body geom;
-            `;
-            try {
-                const res = await fetch("https://overpass-api.de/api/interpreter", {
-                    method: "POST",
-                    body: query
-                });
-                const data = await res.json();
-                const water = [], nature = [], city = [];
-                (data.elements || []).forEach(el => {
-                    if (!el.geometry || el.geometry.length < 3) return;
-                    const pts = el.geometry.map(g => ({ lat: g.lat, lon: g.lon }));
-                    const tags = el.tags || {};
-                    if (tags.natural === "water" || tags.waterway === "riverbank") {
-                        water.push({ pts });
-                    } else if (tags.landuse === "forest" || tags.natural === "wood" || tags.leisure === "park") {
-                        nature.push({ pts });
-                    } else if (tags.building) {
-                        const lv = parseInt(tags["building:levels"], 10);
-                        city.push({ pts, levels: !isNaN(lv) ? Math.min(5, Math.max(1, lv)) : 1.5 });
-                    }
-                });
-                currentEnv = {
-                    water: water.slice(0, 140),
-                    nature: nature.slice(0, 160),
-                    city: city.slice(0, 450)
-                };
-            } catch (e) {
-                console.warn("OSM niet bereikbaar:", e);
-            }
-        }
-
-        // =====================================================================
-        // 7. GPX STAT-BEREKENING (AFSTAND, TIJD, HOOGTEMETERS, DATUM)
-        // =====================================================================
         function haversineKm(lat1, lon1, lat2, lon2) {
             const R = 6371;
             const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -667,8 +838,7 @@
         }
 
         function fillPlaqueTextFromGPX(nameStr, pts, firstTime, lastTime) {
-            let distKm = 0;
-            let gainM = 0;
+            let distKm = 0, gainM = 0;
             for (let i = 1; i < pts.length; i++) {
                 distKm += haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
                 const dEle = pts[i].ele - pts[i - 1].ele;
@@ -691,17 +861,15 @@
         }
 
         // =====================================================================
-        // 8. VOLLEDIGE PLAQUETTE + ECHT 3D TERREIN + OSM + TEKST BOUWEN
+        // 7. BOUW HET VOLLEDIGE 3D-MODEL (EXACT MAX 4 KLEUREN!)
         // =====================================================================
         function createOuterShape2D(plateSize, shapeType) {
             const shape = new THREE.Shape();
             if (shapeType === 'hex') {
                 const r = plateSize / 2;
-                // Hoeken op 0°, 60°, 120°, 180°, 240°, 300° -> Boven- en onderkant zijn een VLAKKE ZIJDE!
                 for (let i = 0; i < 6; i++) {
-                    const a = (Math.PI / 3) * i;
-                    const x = r * Math.cos(a);
-                    const y = r * Math.sin(a);
+                    const a = (Math.PI / 3) * i; // 0°, 60°, 120°, 180°, 240°, 300° -> vlakke onder- en bovenzijde!
+                    const x = r * Math.cos(a), y = r * Math.sin(a);
                     if (i === 0) shape.moveTo(x, y);
                     else shape.lineTo(x, y);
                 }
@@ -709,7 +877,7 @@
             } else {
                 const hw = plateSize / 2;
                 const hh = shapeType === 'rect' ? (plateSize * 0.72) / 2 : plateSize / 2;
-                const rad = 4.0; // subtiel afgeronde plaquette-hoekjes zoals op de foto
+                const rad = 4.0;
                 shape.moveTo(-hw + rad, -hh);
                 shape.lineTo(hw - rad, -hh);
                 shape.quadraticCurveTo(hw, -hh, hw, -hh + rad);
@@ -725,7 +893,6 @@
 
         function createBezelFrameShape2D(plateSize, shapeType, m) {
             const outer = createOuterShape2D(plateSize, shapeType);
-            // Gat uitsparen voor het kaartvenster (bovenste gedeelte)
             const hole = new THREE.Path();
             const mapWinPoly = [
                 { x: -plateSize, z: m.mapMinZ },
@@ -735,7 +902,6 @@
             ];
             const clippedWin = clipPolyToMapWindow(mapWinPoly, m, shapeType);
             if (clippedWin.length >= 3) {
-                // Shape ligt in XY en wordt daarna -90° rond X gedraaid (waarbij Y_shape -> -Z_world)
                 clippedWin.forEach((pt, idx) => {
                     if (idx === 0) hole.moveTo(pt.x, -pt.z);
                     else hole.lineTo(pt.x, -pt.z);
@@ -756,92 +922,73 @@
 
             const plateSize = parseFloat(document.getElementById('sizeSelect').value);
             const zScale = parseFloat(document.getElementById('heightSlider').value);
-            const m = getPlaqueMetrics(plateSize, currentShape);
+            const routeWidthMM = parseFloat(document.getElementById('routeWidthSlider').value);
+            const minAreaMM2 = parseFloat(document.getElementById('minAreaSlider').value);
 
-            const basePlateH = 3.6;     // Solide achterplaat
-            const bezelTopY  = 5.4;     // Hoogte van omlijsting & tekstpaneel
-            const maxReliefH = 15.0 * zScale;
+            const m = getPlaqueMetrics(plateSize, currentShape);
+            const basePlateH = 3.6;
+            const bezelTopY  = 5.4;
+            const maxReliefH = 14.0 * zScale;
 
             const mapW = m.halfW * 2;
             const mapH = m.mapMaxZ - m.mapMinZ;
             const mapCenterZ = (m.mapMinZ + m.mapMaxZ) / 2;
 
-            // Geografische projectie: NOORD (+lat) = negatieve Z (bovenkant!)
             const latLonToXZ = (lat, lon) => {
-                const nx = (lon - demGrid.minLon) / (demGrid.maxLon - demGrid.minLon) - 0.5; // -0.5 (W) .. +0.5 (E)
-                const nz = (demGrid.maxLat - lat) / (demGrid.maxLat - demGrid.minLat) - 0.5; // -0.5 (N) .. +0.5 (S)
-                return {
-                    x: nx * mapW,
-                    z: mapCenterZ + nz * mapH,
-                    nx, nz
-                };
+                const nx = (lon - demGrid.minLon) / (demGrid.maxLon - demGrid.minLon) - 0.5;
+                const nz = (demGrid.maxLat - lat) / (demGrid.maxLat - demGrid.minLat) - 0.5;
+                return { x: nx * mapW, z: mapCenterZ + nz * mapH };
             };
 
             const terrainYAtXZ = (x, z) => {
                 const nx = x / mapW;
                 const nz = (z - mapCenterZ) / mapH;
-                const hNorm = sampleDEMNormalized(nx, nz);
-                return basePlateH + 0.5 + hNorm * maxReliefH;
+                return basePlateH + 0.5 + sampleDEMNormalized(nx, nz) * maxReliefH;
             };
 
             // -----------------------------------------------------------------
-            // A. SOLIDE ONDERPLAAT + OMLIJSTING MET TEKSTPANEEL ONDERAAN
+            // SLOT 1 (BASIS): PLAQUETTE + OMLIJSTING + 3D-TERREIN + STADSZONES
             // -----------------------------------------------------------------
-            const backShape = createOuterShape2D(plateSize, currentShape);
-            const backGeo = new THREE.ExtrudeGeometry(backShape, { depth: basePlateH, bevelEnabled: false });
+            const backGeo = new THREE.ExtrudeGeometry(createOuterShape2D(plateSize, currentShape), { depth: basePlateH, bevelEnabled: false });
             backGeo.rotateX(-Math.PI / 2);
-            const backMesh = new THREE.Mesh(backGeo, plaqueMat);
+            const backMesh = new THREE.Mesh(backGeo, slot1BaseMat);
             backMesh.receiveShadow = true;
             printGroup.add(backMesh);
 
-            const frameShape = createBezelFrameShape2D(plateSize, currentShape, m);
-            const frameGeo = new THREE.ExtrudeGeometry(frameShape, { depth: bezelTopY - basePlateH + 0.2, bevelEnabled: false });
+            const frameGeo = new THREE.ExtrudeGeometry(createBezelFrameShape2D(plateSize, currentShape, m), { depth: bezelTopY - basePlateH + 0.2, bevelEnabled: false });
             frameGeo.rotateX(-Math.PI / 2);
-            const frameMesh = new THREE.Mesh(frameGeo, plaqueMat);
+            const frameMesh = new THREE.Mesh(frameGeo, slot1BaseMat);
             frameMesh.position.y = basePlateH - 0.2;
             frameMesh.receiveShadow = true;
             frameMesh.castShadow = true;
             printGroup.add(frameMesh);
 
-            // -----------------------------------------------------------------
-            // B. HOOGGEDETAILLEERD 3D-TERREINMESH (ECHT DEM RELIËF)
-            // -----------------------------------------------------------------
-            const gx = 108, gz = 92;
-            const tPositions = [];
-            const tIndices = [];
+            // 3D-Terreinmesh
+            const gx = 104, gz = 88;
+            const tPositions = [], tIndices = [];
             const gridIdx = new Int32Array((gx + 1) * (gz + 1)).fill(-1);
             let vCounter = 0;
 
             for (let rz = 0; rz <= gz; rz++) {
                 const z = m.mapMinZ + (rz / gz) * mapH;
                 for (let cx = 0; cx <= gx; cx++) {
-                    const x = -m.halfW + (cx / gx) * mapW;
-                    // Klem randpunten voor 6-hoek netjes tegen de schuine zijde
-                    let px = x, pz = z;
+                    let px = -m.halfW + (cx / gx) * mapW, pz = z;
                     if (currentShape === 'hex') {
                         for (let k = 0; k < 6; k++) {
                             const ang = (Math.PI / 6) + k * (Math.PI / 3);
                             const d = px * Math.cos(ang) + pz * Math.sin(ang) - (m.innerApothem + 0.25);
-                            if (d > 0) {
-                                px -= d * Math.cos(ang);
-                                pz -= d * Math.sin(ang);
-                            }
+                            if (d > 0) { px -= d * Math.cos(ang); pz -= d * Math.cos(ang); }
                         }
                     }
-                    const y = terrainYAtXZ(px, pz);
-                    tPositions.push(px, y, pz);
+                    tPositions.push(px, terrainYAtXZ(px, pz), pz);
                     gridIdx[rz * (gx + 1) + cx] = vCounter++;
                 }
             }
 
             for (let rz = 0; rz < gz; rz++) {
                 for (let cx = 0; cx < gx; cx++) {
-                    const a = gridIdx[rz * (gx + 1) + cx];
-                    const b = gridIdx[rz * (gx + 1) + cx + 1];
-                    const c = gridIdx[(rz + 1) * (gx + 1) + cx];
-                    const d = gridIdx[(rz + 1) * (gx + 1) + cx + 1];
-
-                    // Controleer of cel binnen de 6-hoek / rechthoek ligt
+                    const a = gridIdx[rz * (gx + 1) + cx], b = a + 1;
+                    const c = gridIdx[(rz + 1) * (gx + 1) + cx], d = c + 1;
                     const midX = (tPositions[a * 3] + tPositions[d * 3]) * 0.5;
                     const midZ = (tPositions[a * 3 + 2] + tPositions[d * 3 + 2]) * 0.5;
                     if (isPointInMapWindow(midX, midZ, m, currentShape)) {
@@ -850,7 +997,6 @@
                 }
             }
 
-            // Sluit het terreinmesh waterdicht naar basePlateH aan de randen voor 3D-printen
             const topVertCount = vCounter;
             for (let i = 0; i < topVertCount; i++) {
                 tPositions.push(tPositions[i * 3], basePlateH - 0.3, tPositions[i * 3 + 2]);
@@ -872,90 +1018,137 @@
             terrainGeo.setAttribute('position', new THREE.Float32BufferAttribute(tPositions, 3));
             terrainGeo.setIndex(tIndices);
             terrainGeo.computeVertexNormals();
-            const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+            const terrainMesh = new THREE.Mesh(terrainGeo, slot1BaseMat);
             terrainMesh.castShadow = true;
             terrainMesh.receiveShadow = true;
             printGroup.add(terrainMesh);
 
-            // -----------------------------------------------------------------
-            // C. OMGEVINGSLAGEN (WATER, NATUUR, STAD) EXACT GECLIPT OP HET TERREIN
-            // -----------------------------------------------------------------
-            function addClippedTerrainFeatures(items, mat, extraTopFn) {
+            // Hulpfunctie: extrudeer ALLEEN grote, duidelijke zones (filtert kleine vlekjes weg op basis van mm²!)
+            // Bovendien volgt het bovenvlak nu de terreinhelling (draped top vertices) i.p.v. platte blokjes!
+            function addDrapedCleanPolygons(items, mat, extraHeightMM, minAreaThresholdMM2) {
                 items.forEach(item => {
-                    const rawXZ = item.pts.map(pt => latLonToXZ(pt.lat, pt.lon));
+                    const rawXZ = simplifyXZPath(item.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.45);
+                    if (rawXZ.length < 3) return;
                     const clipped = clipPolyToMapWindow(rawXZ, m, currentShape);
                     if (clipped.length < 3) return;
 
-                    let minTy = Infinity, maxTy = -Infinity;
+                    // FILTER KLEINE VLEKJES WEG! (oppervlakte op het fysieke 15-22cm printplaatje in mm²)
+                    const areaMM2 = polygonArea2D(clipped);
+                    if (areaMM2 < minAreaThresholdMM2) return;
+
                     const shape = new THREE.Shape();
                     clipped.forEach((pt, idx) => {
-                        const ty = terrainYAtXZ(pt.x, pt.z);
-                        if (ty < minTy) minTy = ty;
-                        if (ty > maxTy) maxTy = ty;
                         if (idx === 0) shape.moveTo(pt.x, -pt.z);
                         else shape.lineTo(pt.x, -pt.z);
                     });
                     shape.closePath();
 
-                    const extra = extraTopFn(item);
-                    const bottomY = Math.max(basePlateH - 0.2, minTy - 1.2);
-                    const depth = Math.max(0.8, (maxTy + extra) - bottomY);
-                    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+                    // Extrudeer een dunne plaat en drapeer daarna elke vertex exact op het glooiende 3D-terrein!
+                    const slabDepth = extraHeightMM + 1.0;
+                    const geo = new THREE.ExtrudeGeometry(shape, { depth: slabDepth, bevelEnabled: false });
                     geo.rotateX(-Math.PI / 2);
+
+                    const pos = geo.attributes.position;
+                    for (let i = 0; i < pos.count; i++) {
+                        const vx = pos.getX(i);
+                        const vy = pos.getY(i);
+                        const vz = pos.getZ(i);
+                        const ty = terrainYAtXZ(vx, vz);
+                        // In na-rotatie ligt onderkant van ExtrudeGeometry rond vy ≈ 0 en bovenkant rond vy ≈ slabDepth
+                        if (vy > slabDepth * 0.5) {
+                            pos.setY(i, ty + extraHeightMM);
+                        } else {
+                            pos.setY(i, Math.max(basePlateH - 0.2, ty - 0.9));
+                        }
+                    }
+                    pos.needsUpdate = true;
+                    geo.computeVertexNormals();
+
                     const mesh = new THREE.Mesh(geo, mat);
-                    mesh.position.y = bottomY;
                     mesh.castShadow = true;
                     mesh.receiveShadow = true;
                     printGroup.add(mesh);
                 });
             }
 
-            if (document.getElementById('togWater').checked) {
-                addClippedTerrainFeatures(currentEnv.water, waterMat, () => 0.45);
-            }
-            if (document.getElementById('togNature').checked) {
-                addClippedTerrainFeatures(currentEnv.nature, natureMat, () => 0.85);
-            }
+            // Stadszones (zelfde AMS Slot 1 kleur als basis, subtiel 0.75 mm verhoogd reliëf, grote drempel tegen vlekjes!)
             if (document.getElementById('togCity').checked) {
-                addClippedTerrainFeatures(currentEnv.city, buildingMat, (it) => 1.2 + (it.levels || 1) * 0.85);
+                addDrapedCleanPolygons(currentEnv.cityPolys, slot1BaseMat, 0.75, minAreaMM2 * 2.2);
             }
 
             // -----------------------------------------------------------------
-            // D. STRAVA ROUTE OP HET 3D-TERREIN (DRAPED + VERANKERD)
+            // SLOT 3 (NATUUR): ALLEEN DUIDELIJKE BOSSEN EN PARKEN (GEEN SNIPPERS)
             // -----------------------------------------------------------------
-            const routePts3D = [];
-            currentPoints.forEach(p => {
-                const xz = latLonToXZ(p.lat, p.lon);
-                if (isPointInMapWindow(xz.x, xz.z, m, currentShape)) {
-                    const ty = terrainYAtXZ(xz.x, xz.z);
-                    routePts3D.push(new THREE.Vector3(xz.x, ty + 1.15, xz.z));
+            if (document.getElementById('togNature').checked) {
+                addDrapedCleanPolygons(currentEnv.naturePolys, slot3NatureMat, 0.65, minAreaMM2 * 1.4);
+            }
+
+            // -----------------------------------------------------------------
+            // SLOT 2 (WATER): GROTERE VIJVERS/MEREN + DOORLOPENDE KANALEN & RIVIEREN!
+            // -----------------------------------------------------------------
+            if (document.getElementById('togWater').checked) {
+                // Wateroppervlakken (zoals grote vijvers/meren)
+                addDrapedCleanPolygons(currentEnv.waterPolys, slot2WaterMat, 0.45, minAreaMM2 * 0.9);
+
+                // Kanalen & rivieren (zoals het Albertkanaal!) als vloeiende doorlopende blauwe waterbaan
+                const mmPerMeter = mapW / (demGrid.mapWidthMeters || 15000);
+                currentEnv.waterLines.forEach(wl => {
+                    const rawXZ = simplifyXZPath(wl.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.8);
+                    const clippedSegs = clipPolylineToMapWindow(rawXZ, m, currentShape);
+                    // Schaal kanaalbreedte realistisch op het printbed (min 1.2 mm zodat een 0.4mm nozzle hem altijd strak print!)
+                    const canalWidthMM = Math.min(3.4, Math.max(1.25, wl.widthM * mmPerMeter * 1.35));
+                    clippedSegs.forEach(seg => {
+                        // Filter piepkleine sloot-stukjes korter dan 6 mm weg
+                        let lenMM = 0;
+                        for (let i = 1; i < seg.length; i++) lenMM += Math.hypot(seg[i].x - seg[i - 1].x, seg[i].z - seg[i - 1].z);
+                        if (lenMM < 6.0) return;
+
+                        const canalGeo = buildSharpDrapedRibbon(seg, canalWidthMM, 0.48, 0.8, terrainYAtXZ);
+                        if (canalGeo) {
+                            const canalMesh = new THREE.Mesh(canalGeo, slot2WaterMat);
+                            canalMesh.receiveShadow = true;
+                            printGroup.add(canalMesh);
+                        }
+                    });
+                });
+            }
+
+            // -----------------------------------------------------------------
+            // SLOT 4 (ROUTE + TEKST): HAARSCHERP ORANJE/ROOD PAD + 3D PLAQUETTE TEKST
+            // -----------------------------------------------------------------
+            const rawRouteXZ = simplifyXZPath(currentPoints.map(p => latLonToXZ(p.lat, p.lon)), 0.45);
+            const routeSegments = clipPolylineToMapWindow(rawRouteXZ, m, currentShape);
+
+            routeSegments.forEach(seg => {
+                // Subdivideer elk recht stuk om de 0.9 mm zodat het scherpe lint overal exact het DEM-reliëf en kanaalbruggen volgt
+                const fineSeg = [];
+                for (let i = 0; i < seg.length - 1; i++) {
+                    const a = seg[i], b = seg[i + 1];
+                    const d = Math.hypot(b.x - a.x, b.z - a.z);
+                    const steps = Math.max(1, Math.ceil(d / 0.9));
+                    for (let s = 0; s < steps; s++) {
+                        const t = s / steps;
+                        fineSeg.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+                    }
+                }
+                fineSeg.push(seg[seg.length - 1]);
+
+                // Scherp rechthoekig padprofiel (steekt strak 1.35 mm boven terrein/stad/water uit)
+                const sharpRouteGeo = buildSharpDrapedRibbon(fineSeg, routeWidthMM, 1.35, 0.9, terrainYAtXZ);
+                if (sharpRouteGeo) {
+                    const routeMesh = new THREE.Mesh(sharpRouteGeo, slot4RouteMat);
+                    routeMesh.castShadow = true;
+                    printGroup.add(routeMesh);
                 }
             });
 
-            if (routePts3D.length >= 2) {
-                const curve = new THREE.CatmullRomCurve3(routePts3D);
-                const segs = Math.min(600, routePts3D.length * 3);
-                // Bemonster elk punt opnieuw op het terrein zodat de route nooit zweeft of onder een bergtop duikt!
-                const drapedPts = curve.getPoints(segs).map(pt => {
-                    const ty = terrainYAtXZ(pt.x, pt.z);
-                    return new THREE.Vector3(pt.x, ty + 1.1, pt.z);
-                });
-                const drapedCurve = new THREE.CatmullRomCurve3(drapedPts);
-                const tubeGeo = new THREE.TubeGeometry(drapedCurve, segs, 1.25, 8, false);
-                const routeMesh = new THREE.Mesh(tubeGeo, routeMat);
-                routeMesh.castShadow = true;
-                printGroup.add(routeMesh);
-            }
-
-            // -----------------------------------------------------------------
-            // E. 3D RELIËF-TEKST OP HET ONDERSTE PLAQUETTE-PANEEL (ZOALS FOTO)
-            // -----------------------------------------------------------------
+            // Alle 3D-tekst op het onderste paneel gebruikt OOK slot4RouteMat -> Totaal blijft STRIKT max. 4 kleuren!
             if (loadedFont) {
                 const panelCenterZ = (m.textMinZ + m.textMaxZ) / 2;
                 const panelSpanZ = m.textMaxZ - m.textMinZ;
                 const scaleRef = plateSize / 180;
 
-                const addCentered3DText = (str, size, zPos, height = 1.0, mat = textMat) => {
+                const addCentered3DText = (str, size, zPos, height = 1.0) => {
                     const clean = (str || "").trim();
                     if (!clean) return;
                     const tGeo = new TextGeometry(clean, {
@@ -967,13 +1160,12 @@
                     });
                     tGeo.computeBoundingBox();
                     const w = tGeo.boundingBox.max.x - tGeo.boundingBox.min.x;
-                    // Schaal automatisch terug als een lange titel buiten het paneel valt
                     const maxAllowedW = (currentShape === 'hex' ? m.innerR * 1.12 : m.innerHalfW * 1.85);
                     const fitScale = w > maxAllowedW ? (maxAllowedW / w) : 1;
 
                     tGeo.translate(-w / 2, 0, 0);
                     tGeo.rotateX(-Math.PI / 2);
-                    const tMesh = new THREE.Mesh(tGeo, mat);
+                    const tMesh = new THREE.Mesh(tGeo, slot4RouteMat);
                     tMesh.scale.set(fitScale, 1, fitScale);
                     tMesh.position.set(0, bezelTopY - 0.1, zPos);
                     tMesh.castShadow = true;
@@ -986,31 +1178,29 @@
                 const dateStr   = document.getElementById('txtDate').value;
                 const subLine   = [runnerStr, dateStr].filter(Boolean).join("  ·  ");
 
-                addCentered3DText(titleStr, 5.4, panelCenterZ - panelSpanZ * 0.23, 1.1, routeMat);
-                addCentered3DText(statsStr, 3.6, panelCenterZ + panelSpanZ * 0.06, 0.9, textMat);
-                addCentered3DText(subLine,  3.1, panelCenterZ + panelSpanZ * 0.32, 0.85, textMat);
+                addCentered3DText(titleStr, 5.2, panelCenterZ - panelSpanZ * 0.23, 1.05);
+                addCentered3DText(statsStr, 3.5, panelCenterZ + panelSpanZ * 0.06, 0.9);
+                addCentered3DText(subLine,  3.0, panelCenterZ + panelSpanZ * 0.32, 0.85);
             }
         }
 
         // =====================================================================
-        // 9. LAAD ROUTE (DEMO MONT BLANC OF GEÜPLOADE GPX)
+        // 8. LAAD ROUTE (DEMO LANGS ALBERTKANAAL HASSELT/DIEPENBEEK OF EIGEN GPX)
         // =====================================================================
         async function processNewRoute(nameStr, pts, firstTime = null, lastTime = null) {
             currentPoints = pts;
-            if (firstTime || pts.length > 0) {
-                fillPlaqueTextFromGPX(nameStr, pts, firstTime, lastTime);
-            }
+            fillPlaqueTextFromGPX(nameStr, pts, firstTime, lastTime);
+
             const plateSize = parseFloat(document.getElementById('sizeSelect').value);
             const m = getPlaqueMetrics(plateSize, currentShape);
             const aspect = (m.halfW * 2) / (m.mapMaxZ - m.mapMinZ);
             const bounds = computeGeoWindowBounds(pts, aspect);
 
-            setStatus("Echt 3D-terrein & OSM laden...", "loading");
+            setStatus("Terrein, kanalen & omgeving laden...", "loading");
             updateMinimap();
 
-            // Haal tegelijk echte AWS Terrarium DEM-hoogtekaart én OSM-omgeving op!
             const [dem] = await Promise.all([
-                fetchRealTerrariumDEM(bounds, 110, 110),
+                fetchRealTerrariumDEM(bounds, 104, 104),
                 fetchEnvironmentOSM(bounds)
             ]);
             demGrid = dem;
@@ -1019,20 +1209,18 @@
             setStatus(`Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
         }
 
-        // Start met een echte bergroute bij Chamonix / Mont Blanc zodat je direct echt bergreliëf ziet
+        // Start-demo bij Hasselt / Albertkanaal / Bokrijk zodat je het kanaal & vlekjesfilter direct live ziet!
         function loadInitialDemo() {
             const demoCoords = [
-                [45.9237, 6.8694, 1035], [45.9285, 6.8760, 1120], [45.9350, 6.8830, 1340],
-                [45.9430, 6.8810, 1610], [45.9510, 6.8740, 1890], [45.9595, 6.8790, 2120],
-                [45.9660, 6.8910, 2280], [45.9710, 6.9060, 2190], [45.9650, 6.9190, 1950],
-                [45.9550, 6.9230, 1680], [45.9440, 6.9160, 1420], [45.9340, 6.9040, 1210],
-                [45.9260, 6.8880, 1090]
+                [50.9310, 5.3380, 39], [50.9395, 5.3460, 36], [50.9455, 5.3680, 35],
+                [50.9495, 5.3980, 37], [50.9535, 5.4260, 41], [50.9610, 5.4420, 46],
+                [50.9540, 5.4510, 44], [50.9445, 5.4240, 38], [50.9400, 5.3950, 37],
+                [50.9360, 5.3660, 38], [50.9310, 5.3380, 39]
             ];
             const pts = demoCoords.map(c => ({ lat: c[0], lon: c[1], ele: c[2] }));
-            processNewRoute("CHAMONIX ALPINE TRAIL", pts);
+            processNewRoute("ALBERTKANAAL RUN", pts);
         }
 
-        // GPX Bestand inlezen
         document.getElementById('gpxInput').addEventListener('change', function(e) {
             const file = e.target.files[0];
             if (!file) return;
@@ -1063,7 +1251,7 @@
                 const cleanName = nameNode ? nameNode.textContent : file.name.replace(/\.gpx$/i, "");
 
                 if (pts.length > 1) {
-                    const step = Math.max(1, Math.floor(pts.length / 450));
+                    const step = Math.max(1, Math.floor(pts.length / 550));
                     const sampled = pts.filter((_, idx) => idx % step === 0 || idx === pts.length - 1);
                     await processNewRoute(cleanName, sampled, firstTime, lastTime);
                 } else {
@@ -1074,21 +1262,24 @@
         });
 
         // =====================================================================
-        // 10. UI EVENT LISTENERS & STL EXPORT
+        // 9. UI EVENTS & STL EXPORT
         // =====================================================================
         document.querySelectorAll('.shape-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
                 document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 currentShape = btn.dataset.shape;
-                // Herbereken venster-aspect zodat de route altijd mooi gecentreerd blijft met Noord bovenaan
                 if (currentPoints.length > 1) {
                     const plateSize = parseFloat(document.getElementById('sizeSelect').value);
                     const m = getPlaqueMetrics(plateSize, currentShape);
                     const aspect = (m.halfW * 2) / (m.mapMaxZ - m.mapMinZ);
                     const bounds = computeGeoWindowBounds(currentPoints, aspect);
-                    setStatus("Terrein bijwerken...", "loading");
-                    demGrid = await fetchRealTerrariumDEM(bounds, 110, 110);
+                    setStatus("Vorm bijwerken...", "loading");
+                    const [dem] = await Promise.all([
+                        fetchRealTerrariumDEM(bounds, 104, 104),
+                        fetchEnvironmentOSM(bounds)
+                    ]);
+                    demGrid = dem;
                     setStatus("Klaar", "ok");
                 }
                 rebuildModel();
@@ -1101,20 +1292,34 @@
                 const color = sw.dataset.color;
                 sw.parentElement.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
                 sw.classList.add('active');
-                if (target === 'water')  { waterMat.color.set(color); document.getElementById('waterColor').value = color; }
-                if (target === 'nature') { natureMat.color.set(color); document.getElementById('natureColor').value = color; }
-                if (target === 'city')   { applyPlaqueTheme(color); }
-                if (target === 'route')  { routeMat.color.set(color); }
+                if (target === 'water')  { slot2WaterMat.color.set(color); document.getElementById('waterColor').value = color; }
+                if (target === 'nature') { slot3NatureMat.color.set(color); document.getElementById('natureColor').value = color; }
+                if (target === 'city')   { slot1BaseMat.color.set(color); }
+                if (target === 'route')  { slot4RouteMat.color.set(color); }
             });
         });
 
-        document.getElementById('waterColor').addEventListener('input', e => waterMat.color.set(e.target.value));
-        document.getElementById('natureColor').addEventListener('input', e => natureMat.color.set(e.target.value));
+        document.getElementById('waterColor').addEventListener('input', e => slot2WaterMat.color.set(e.target.value));
+        document.getElementById('natureColor').addEventListener('input', e => slot3NatureMat.color.set(e.target.value));
+
+        document.getElementById('sizeSelect').addEventListener('change', e => {
+            document.getElementById('sizeLabel').textContent = (parseInt(e.target.value, 10) / 10) + ' cm';
+            rebuildModel();
+        });
         document.getElementById('heightSlider').addEventListener('input', e => {
             document.getElementById('heightVal').textContent = e.target.value + 'x';
             rebuildModel();
         });
-        document.getElementById('sizeSelect').addEventListener('change', rebuildModel);
+        document.getElementById('routeWidthSlider').addEventListener('input', e => {
+            document.getElementById('routeWidthVal').textContent = parseFloat(e.target.value).toFixed(1) + ' mm';
+            rebuildModel();
+        });
+        document.getElementById('minAreaSlider').addEventListener('input', e => {
+            const v = parseInt(e.target.value, 10);
+            document.getElementById('filterVal').textContent = v <= 3 ? 'Fijn' : (v <= 10 ? 'Strak' : 'Grof');
+            rebuildModel();
+        });
+
         ['togWater', 'togNature', 'togCity'].forEach(id => {
             document.getElementById(id).addEventListener('change', rebuildModel);
         });
@@ -1122,11 +1327,8 @@
             document.getElementById(id).addEventListener('input', rebuildModel);
         });
 
-        // Export naar Bambu Studio (.STL met Noord langs +Y en hoogte langs +Z)
         document.getElementById('exportBtn').addEventListener('click', () => {
             const exporter = new STLExporter();
-            // Draai +90 graden rond X zodat Three.js (X=Oost, Y=Hoogte, -Z=Noord)
-            // exact op het Bambu Lab A1 printbed komt als (X=Oost, Y=Noord/Boven, Z=Hoogte)!
             printGroup.rotation.x = Math.PI / 2;
             printGroup.updateMatrixWorld();
             const result = exporter.parse(printGroup);
@@ -1136,7 +1338,7 @@
             const blob = new Blob([result], { type: 'text/plain' });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
-            link.download = `plaque-${currentShape}-3d.stl`;
+            link.download = `plaque-${currentShape}-4color.stl`;
             link.click();
         });
 
