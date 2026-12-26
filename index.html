@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Route Configurator - Testversie</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { display: flex; height: 100vh; background: #0f172a; color: #f8fafc; overflow: hidden; }
+        
+        /* Zijbalk / Configurator */
+        #sidebar {
+            width: 340px;
+            background: #1e293b;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            border-right: 1px solid #334155;
+            overflow-y: auto;
+            z-index: 10;
+        }
+        h1 { font-size: 1.3rem; color: #fc4c02; }
+        p.sub { font-size: 0.85rem; color: #94a3b8; margin-top: 4px; }
+        
+        .control-group { display: flex; flex-direction: column; gap: 8px; }
+        label { font-size: 0.85rem; font-weight: 600; color: #cbd5e1; display: flex; justify-content: space-between; }
+        
+        input[type="file"] {
+            background: #0f172a; padding: 10px; border-radius: 6px;
+            border: 1px dashed #475569; color: #cbd5e1; font-size: 0.8rem; cursor: pointer;
+        }
+        select, input[type="range"] { width: 100%; cursor: pointer; }
+        select { background: #0f172a; color: #fff; padding: 8px; border-radius: 6px; border: 1px solid #475569; }
+        
+        .color-row { display: flex; align-items: center; justify-content: space-between; background: #0f172a; padding: 8px 12px; border-radius: 6px; }
+        input[type="color"] { border: none; width: 32px; height: 32px; cursor: pointer; background: none; }
+        
+        .btn {
+            padding: 12px; border: none; border-radius: 6px; font-weight: bold;
+            cursor: pointer; transition: 0.2s; font-size: 0.9rem;
+        }
+        .btn-primary { background: #fc4c02; color: white; }
+        .btn-primary:hover { background: #e04402; }
+        .btn-secondary { background: #334155; color: #e2e8f0; margin-top: auto; }
+        .btn-secondary:hover { background: #475569; }
+
+        .stats { font-size: 0.8rem; color: #94a3b8; background: #0f172a; padding: 10px; border-radius: 6px; line-height: 1.5; }
+
+        /* 3D Viewer */
+        #viewer { flex: 1; position: relative; }
+        #hint { position: absolute; bottom: 16px; right: 20px; font-size: 0.8rem; color: #64748b; pointer-events: none; }
+    </style>
+
+    <!-- Three.js en extensies via CDN -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="sidebar">
+        <div>
+            <h1>3D Route Studio</h1>
+            <p class="sub">Test-configurator (Bambu Lab A1 / AMS)</p>
+        </div>
+
+        <div class="control-group">
+            <label>1. Upload Strava .GPX bestand</label>
+            <input type="file" id="gpxInput" accept=".gpx">
+        </div>
+
+        <div class="control-group">
+            <label>2. Formaat (max 256mm bed)</label>
+            <select id="sizeSelect">
+                <option value="150">15 × 15 cm (Compact)</option>
+                <option value="200" selected>20 × 20 cm (Standaard)</option>
+                <option value="240">24 × 24 cm (Max A1 bed)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>
+                <span>3. Hoogteschaal (Z-as)</span>
+                <span id="heightVal">1.5x</span>
+            </label>
+            <input type="range" id="heightSlider" min="0.2" max="5" step="0.1" value="1.5">
+        </div>
+
+        <div class="control-group">
+            <label>4. AMS Filament Kleuren</label>
+            <div class="color-row">
+                <span>Grondplaat / Sokkel</span>
+                <input type="color" id="baseColor" value="#1e293b">
+            </div>
+            <div class="color-row">
+                <span>Route-lijn</span>
+                <input type="color" id="routeColor" value="#fc4c02">
+            </div>
+        </div>
+
+        <div class="stats" id="statsBox">
+            <strong>Huidige route:</strong> Demo-bergrit<br>
+            Punten: 120 | Hoogteverschil: ~450 m
+        </div>
+
+        <button class="btn btn-primary" id="exportBtn">Download .STL voor Bambu Studio</button>
+    </div>
+
+    <div id="viewer">
+        <div id="hint">Muis: Draaien (links) · Zoomen (scroll) · Verplaatsen (rechts)</div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+
+        // 1. Setup Three.js scene
+        const viewer = document.getElementById('viewer');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+
+        const camera = new THREE.PerspectiveCamera(45, viewer.clientWidth / viewer.clientHeight, 1, 2000);
+        camera.position.set(180, 160, 220);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(viewer.clientWidth, viewer.clientHeight);
+        renderer.shadowMap.enabled = true;
+        viewer.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        // Verlichting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight.position.set(150, 250, 150);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // Groep voor het te printen 3D model
+        const printGroup = new THREE.Group();
+        scene.add(printGroup);
+
+        // Materialen
+        const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+        const routeMat = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.4 });
+
+        // Data opslag
+        let currentPoints = [];
+
+        // 2. Demo route genereren (als er nog geen GPX is geüpload)
+        function loadDemoRoute() {
+            const pts = [];
+            for (let i = 0; i <= 120; i++) {
+                const t = (i / 120) * Math.PI * 2;
+                const lat = 50.9 + Math.sin(t) * 0.04 + Math.cos(t * 3) * 0.015;
+                const lon = 5.4 + Math.cos(t) * 0.05 + Math.sin(t * 2) * 0.01;
+                const ele = 100 + (Math.sin(t * 2) + 1) * 180 + Math.random() * 15;
+                pts.push({ lat, lon, ele });
+            }
+            currentPoints = pts;
+            updateStats("Demo-bergrit", pts);
+            rebuildModel();
+        }
+
+        // 3. GPX Parser
+        document.getElementById('gpxInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const xml = new DOMParser().parseFromString(event.target.result, "text/xml");
+                const trkpts = xml.getElementsByTagName("trkpt");
+                const pts = [];
+                for (let i = 0; i < trkpts.length; i++) {
+                    const lat = parseFloat(trkpts[i].getAttribute("lat"));
+                    const lon = parseFloat(trkpts[i].getAttribute("lon"));
+                    const eleNode = trkpts[i].getElementsByTagName("ele")[0];
+                    const ele = eleNode ? parseFloat(eleNode.textContent) : 0;
+                    pts.push({ lat, lon, ele });
+                }
+                if (pts.length > 1) {
+                    // Vereenvoudig punten bij extreem lange ritten voor soepele 3D browser preview
+                    const step = Math.max(1, Math.floor(pts.length / 400));
+                    currentPoints = pts.filter((_, idx) => idx % step === 0);
+                    updateStats(file.name, currentPoints);
+                    rebuildModel();
+                } else {
+                    alert("Geen geldige routepunten gevonden in dit GPX-bestand.");
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        function updateStats(name, pts) {
+            const eles = pts.map(p => p.ele);
+            const diff = Math.round(Math.max(...eles) - Math.min(...eles));
+            document.getElementById('statsBox').innerHTML = 
+                `<strong>Huidige route:</strong> ${name}<br>Punten: ${pts.length} | Hoogteverschil: ~${diff} m`;
+        }
+
+        // 4. Bouw 3D Model (Sokkel + Route muur/profiel)
+        function rebuildModel() {
+            while (printGroup.children.length > 0) {
+                const child = printGroup.children[0];
+                if (child.geometry) child.geometry.dispose();
+                printGroup.remove(child);
+            }
+            if (currentPoints.length < 2) return;
+
+            const plateSize = parseFloat(document.getElementById('sizeSelect').value); // in mm
+            const zScale = parseFloat(document.getElementById('heightSlider').value);
+            const baseHeight = 5; // 5mm dikke sokkel
+
+            // Bounds berekenen
+            let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+            let minEle = Infinity, maxEle = -Infinity;
+            currentPoints.forEach(p => {
+                minLat = Math.min(minLat, p.lat); maxLat = Math.max(maxLat, p.lat);
+                minLon = Math.min(minLon, p.lon); maxLon = Math.max(maxLon, p.lon);
+                minEle = Math.min(minEle, p.ele); maxEle = Math.max(maxEle, p.ele);
+            });
+
+            const latSpan = maxLat - minLat || 0.001;
+            const lonSpan = maxLon - minLon || 0.001;
+            const eleSpan = maxEle - minEle || 1;
+            const usableSize = plateSize * 0.82; // marge aan de randen
+            const scaleFactor = usableSize / Math.max(latSpan, lonSpan);
+
+            // Sokkel (Grondplaat)
+            const baseGeo = new THREE.BoxGeometry(plateSize, baseHeight, plateSize);
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = baseHeight / 2;
+            baseMesh.receiveShadow = true;
+            printGroup.add(baseMesh);
+
+            // 3D Route Curve
+            const vectors = currentPoints.map(p => {
+                const x = (p.lon - (minLon + lonSpan / 2)) * scaleFactor;
+                const z = -(p.lat - (minLat + latSpan / 2)) * scaleFactor;
+                const normEle = (p.ele - minEle) / eleSpan;
+                const y = baseHeight + 2 + (normEle * 20 * zScale);
+                return new THREE.Vector3(x, y, z);
+            });
+
+            const curve = new THREE.CatmullRomCurve3(vectors);
+            const tubeGeo = new THREE.TubeGeometry(curve, currentPoints.length * 2, 1.8, 8, false);
+            const routeMesh = new THREE.Mesh(tubeGeo, routeMat);
+            routeMesh.castShadow = true;
+            printGroup.add(routeMesh);
+
+            // Verticale steunpilaren (zodat de lijn mooi vastzit aan de sokkel voor 3D-printen)
+            vectors.forEach((v, idx) => {
+                if (idx % 3 === 0 || idx === vectors.length - 1) {
+                    const pillarH = v.y - baseHeight;
+                    const pillarGeo = new THREE.CylinderGeometry(1.0, 1.0, pillarH, 6);
+                    const pillarMesh = new THREE.Mesh(pillarGeo, routeMat);
+                    pillarMesh.position.set(v.x, baseHeight + pillarH / 2, v.z);
+                    printGroup.add(pillarMesh);
+                }
+            });
+        }
+
+        // 5. UI Event Listeners
+        document.getElementById('heightSlider').addEventListener('input', (e) => {
+            document.getElementById('heightVal').textContent = e.target.value + 'x';
+            rebuildModel();
+        });
+        document.getElementById('sizeSelect').addEventListener('change', rebuildModel);
+        document.getElementById('baseColor').addEventListener('input', (e) => baseMat.color.set(e.target.value));
+        document.getElementById('routeColor').addEventListener('input', (e) => routeMat.color.set(e.target.value));
+
+        // 6. Export STL
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            const exporter = new STLExporter();
+            // Draai model zodat Y omhoog Z omhoog wordt in Bambu Studio
+            printGroup.rotation.x = Math.PI / 2;
+            printGroup.updateMatrixWorld();
+            const result = exporter.parse(printGroup);
+            printGroup.rotation.x = 0;
+            printGroup.updateMatrixWorld();
+
+            const blob = new Blob([result], { type: 'text/plain' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'strava-3d-route.stl';
+            link.click();
+        });
+
+        // Responsive resize
+        window.addEventListener('resize', () => {
+            camera.aspect = viewer.clientWidth / viewer.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(viewer.clientWidth, viewer.clientHeight);
+        });
+
+        // Render loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        loadDemoRoute();
+        animate();
+    </script>
+</body>
+</html>
