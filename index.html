@@ -327,4 +327,71 @@
                 return new THREE.Vector3(x, y, z);
             });
 
-            const curve = new THREE.CatmullRomCurve3
+            const curve = new THREE.CatmullRomCurve3(rawVectors);
+            const smoothSegments = Math.min(600, currentPoints.length * 3);
+            const smoothPoints = curve.getPoints(smoothSegments);
+
+            // Doorlopende hoogtemuur (zonder supports te printen!)
+            const wallGeo = buildElevationWall(smoothPoints, baseHeight - 0.5, wallThickness);
+            const wallMesh = new THREE.Mesh(wallGeo, wallMat);
+            wallMesh.castShadow = true;
+            wallMesh.receiveShadow = true;
+            printGroup.add(wallMesh);
+
+            // Gekleurde route-lijn bovenop de muur
+            const tubeRadius = Math.max(1.2, wallThickness * 0.55);
+            const tubeGeo = new THREE.TubeGeometry(curve, smoothSegments, tubeRadius, 8, false);
+            const routeMesh = new THREE.Mesh(tubeGeo, routeMat);
+            routeMesh.castShadow = true;
+            printGroup.add(routeMesh);
+        }
+
+        // 5. UI Event Listeners
+        document.getElementById('heightSlider').addEventListener('input', (e) => {
+            document.getElementById('heightVal').textContent = e.target.value + 'x';
+            rebuildModel();
+        });
+        document.getElementById('wallSlider').addEventListener('input', (e) => {
+            document.getElementById('wallVal').textContent = e.target.value + ' mm';
+            rebuildModel();
+        });
+        document.getElementById('sizeSelect').addEventListener('change', rebuildModel);
+        document.getElementById('baseColor').addEventListener('input', (e) => baseMat.color.set(e.target.value));
+        document.getElementById('wallColor').addEventListener('input', (e) => wallMat.color.set(e.target.value));
+        document.getElementById('routeColor').addEventListener('input', (e) => routeMat.color.set(e.target.value));
+
+        // 6. Export STL
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            const exporter = new STLExporter();
+            printGroup.rotation.x = Math.PI / 2;
+            printGroup.updateMatrixWorld();
+            const result = exporter.parse(printGroup);
+            printGroup.rotation.x = 0;
+            printGroup.updateMatrixWorld();
+
+            const blob = new Blob([result], { type: 'text/plain' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'strava-3d-hoogtemuur.stl';
+            link.click();
+        });
+
+        // Responsive resize
+        window.addEventListener('resize', () => {
+            camera.aspect = viewer.clientWidth / viewer.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(viewer.clientWidth, viewer.clientHeight);
+        });
+
+        // Render loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        loadDemoRoute();
+        animate();
+    </script>
+</body>
+</html>
