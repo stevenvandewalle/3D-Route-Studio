@@ -140,7 +140,7 @@
     <div id="sidebar">
         <div>
             <h1>3D Route Plaque Studio</h1>
-            <p class="sub">Strikt 4 AMS-kleuren · Kanalen/Rivieren · Zonder ruisvlekjes</p>
+            <p class="sub">Strikt 4 AMS-kleuren · Doorlopend water · Bruggen altijd boven water</p>
         </div>
 
         <div class="control-group">
@@ -239,7 +239,7 @@
             <label>5. Tekstpaneel (in dezelfde kleur als AMS 4)</label>
             <div class="text-grid">
                 <input type="text" id="txtTitle" class="full" value="MORNING RUN" placeholder="Titel van activiteit">
-                <input type="text" id="txtStats" class="full" value="20.85 KM  ·  01:44:46  ·  +38 M" placeholder="Afstand · Tijd · Hoogte">
+                <input type="text" id="txtStats" class="full" value="20.96 KM  ·  01:44:46  ·  +36 M" placeholder="Afstand · Tijd · Hoogte">
                 <input type="text" id="txtRunner" value="S. VANDEWALLE" placeholder="Naam atleet">
                 <input type="text" id="txtDate" value="11 OKTOBER 2026" placeholder="Datum">
             </div>
@@ -294,14 +294,16 @@
         }
 
         // =====================================================================
-        // 2. THREE.JS SCENE & EXACT 4 AMS MATERIALEN
+        // 2. THREE.JS SCENE & EXACT 4 AMS MATERIALEN (ZONDER Z-FIGHTING)
         // =====================================================================
         const viewer = document.getElementById('viewer');
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x0f172a);
 
-        const camera = new THREE.PerspectiveCamera(40, viewer.clientWidth / viewer.clientHeight, 1, 3000);
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        // logarithmicDepthBuffer voorkomt visuele flikkering (Z-fighting) tussen dicht op elkaar liggende lagen!
+        const camera = new THREE.PerspectiveCamera(40, viewer.clientWidth / viewer.clientHeight, 2, 2500);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.setSize(viewer.clientWidth, viewer.clientHeight);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -323,7 +325,7 @@
         setStandardCameraView(false);
         document.getElementById('topViewBtn').addEventListener('click', () => setStandardCameraView(true));
 
-        scene.add(new THREE.AmbientLight(0xffffff, 0.54));
+        scene.add(new THREE.AmbientLight(0xffffff, 0.56));
         const sunLight = new THREE.DirectionalLight(0xfffaf0, 1.45);
         sunLight.position.set(-150, 220, -140);
         sunLight.castShadow = true;
@@ -343,14 +345,10 @@
         scene.add(printGroup);
 
         // STRIKT MAXIMAAL 4 KLEUREN VOOR BAMBU LAB A1 AMS LITE:
-        // Slot 1: Basis (Plaquette + Terrein + Stadszones hebben EXACT dezelfde kleur, alleen 3D-hoogteverschil geeft schaduw!)
         const slot1BaseMat   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.78, flatShading: true });
-        // Slot 2: Water & Kanalen (Blauw)
-        const slot2WaterMat  = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.28 });
-        // Slot 3: Natuur & Bossen (Groen)
+        const slot2WaterMat  = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25 });
         const slot3NatureMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.76 });
-        // Slot 4: Route + Alle Tekst (Oranje of Rood)
-        const slot4RouteMat  = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.35 });
+        const slot4RouteMat  = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.32 });
 
         let loadedFont = null;
         new FontLoader().load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', (font) => {
@@ -397,7 +395,7 @@
             });
         }
 
-        async function fetchRealTerrariumDEM(bounds, cols = 104, rows = 104) {
+        async function fetchRealTerrariumDEM(bounds, cols = 108, rows = 108) {
             const maxSpan = Math.max(bounds.maxLat - bounds.minLat, bounds.maxLon - bounds.minLon);
             let zoom = 12;
             if (maxSpan > 0.35) zoom = 10;
@@ -443,7 +441,6 @@
                 }
             }
 
-            // Licht 3x3 box-filter zodat boomtoppen/ruis in vlakke gebieden (zoals Limburg 26m-58m) strak ogen
             const values = new Float32Array(cols * rows);
             let minEle = Infinity, maxEle = -Infinity;
             for (let r = 0; r < rows; r++) {
@@ -468,7 +465,7 @@
             return { cols, rows, values, minEle, maxEle, ...bounds };
         }
 
-        function sampleDEMNormalized(normX, normZ) {
+        function sampleDEMMeters(normX, normZ) {
             if (!demGrid) return 0;
             const u = Math.min(1, Math.max(0, normX + 0.5)) * (demGrid.cols - 1);
             const v = Math.min(1, Math.max(0, normZ + 0.5)) * (demGrid.rows - 1);
@@ -481,75 +478,70 @@
             const v01 = demGrid.values[r1 * demGrid.cols + c0];
             const v11 = demGrid.values[r1 * demGrid.cols + c1];
 
-            const ele = (v00 * (1 - tu) + v10 * tu) * (1 - tv) + (v01 * (1 - tu) + v11 * tu) * tv;
-            const span = Math.max(10, demGrid.maxEle - demGrid.minEle);
-            return (ele - demGrid.minEle) / span;
+            return (v00 * (1 - tu) + v10 * tu) * (1 - tv) + (v01 * (1 - tu) + v11 * tu) * tv;
         }
 
         // =====================================================================
-        // 4. OSM OPHALEN INCLUSIEF KANALEN, RIVIEREN, MULTIPOLYGONEN & STADSZONES
+        // 4. OSM OPHALEN + WATERLIJNEN & MULTIPOLYGONEN AAN ELKAAR STITCHEN!
         // =====================================================================
-        // Verbind losse outer-ways van een OSM multipolygon relation (zoals het Albertkanaal of grote vijvercomplexen) tot gesloten ringen
-        function stitchRelationOuterRings(members) {
-            const segments = [];
-            (members || []).forEach(m => {
-                if (m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry && m.geometry.length >= 2) {
-                    segments.push(m.geometry.map(g => ({ lat: g.lat, lon: g.lon })));
-                }
-            });
-            const rings = [];
-            const eps = 1e-5;
+        // Koppelt losse lijnstukken (zoals opeenvolgende delen van het Albertkanaal of de Demer) tot één vloeiende ketting!
+        function stitchWayChains(chains, eps = 1.5e-4) {
+            const list = chains.map(c => ({ pts: c.pts.slice(), widthM: c.widthM || 40 }));
             const samePt = (a, b) => Math.abs(a.lat - b.lat) < eps && Math.abs(a.lon - b.lon) < eps;
+            const out = [];
 
-            while (segments.length > 0) {
-                let current = segments.shift();
+            while (list.length > 0) {
+                let curr = list.shift();
                 let merged = true;
                 while (merged) {
                     merged = false;
-                    for (let i = 0; i < segments.length; i++) {
-                        const seg = segments[i];
-                        const head = current[0], tail = current[current.length - 1];
-                        if (samePt(tail, seg[0])) {
-                            current = current.concat(seg.slice(1));
-                            segments.splice(i, 1);
-                            merged = true;
-                            break;
-                        } else if (samePt(tail, seg[seg.length - 1])) {
-                            current = current.concat(seg.slice(0, -1).reverse());
-                            segments.splice(i, 1);
-                            merged = true;
-                            break;
-                        } else if (samePt(head, seg[seg.length - 1])) {
-                            current = seg.slice(0, -1).concat(current);
-                            segments.splice(i, 1);
-                            merged = true;
-                            break;
-                        } else if (samePt(head, seg[0])) {
-                            current = seg.slice(1).reverse().concat(current);
-                            segments.splice(i, 1);
-                            merged = true;
-                            break;
+                    for (let i = 0; i < list.length; i++) {
+                        const cand = list[i];
+                        const h1 = curr.pts[0], t1 = curr.pts[curr.pts.length - 1];
+                        const h2 = cand.pts[0], t2 = cand.pts[cand.pts.length - 1];
+                        if (samePt(t1, h2)) {
+                            curr.pts = curr.pts.concat(cand.pts.slice(1));
+                            curr.widthM = Math.max(curr.widthM, cand.widthM);
+                            list.splice(i, 1); merged = true; break;
+                        } else if (samePt(t1, t2)) {
+                            curr.pts = curr.pts.concat(cand.pts.slice(0, -1).reverse());
+                            curr.widthM = Math.max(curr.widthM, cand.widthM);
+                            list.splice(i, 1); merged = true; break;
+                        } else if (samePt(h1, t2)) {
+                            curr.pts = cand.pts.slice(0, -1).concat(curr.pts);
+                            curr.widthM = Math.max(curr.widthM, cand.widthM);
+                            list.splice(i, 1); merged = true; break;
+                        } else if (samePt(h1, h2)) {
+                            curr.pts = cand.pts.slice(1).reverse().concat(curr.pts);
+                            curr.widthM = Math.max(curr.widthM, cand.widthM);
+                            list.splice(i, 1); merged = true; break;
                         }
                     }
                 }
-                if (current.length >= 3) rings.push(current);
+                out.push(curr);
             }
-            return rings;
+            return out;
+        }
+
+        function stitchRelationOuterRings(members) {
+            const raw = [];
+            (members || []).forEach(m => {
+                if (m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry && m.geometry.length >= 2) {
+                    raw.push({ pts: m.geometry.map(g => ({ lat: g.lat, lon: g.lon })), widthM: 0 });
+                }
+            });
+            return stitchWayChains(raw, 2e-5).map(c => c.pts).filter(pts => pts.length >= 3);
         }
 
         async function fetchEnvironmentOSM(bounds) {
             const bbox = `${bounds.minLat},${bounds.minLon},${bounds.maxLat},${bounds.maxLon}`;
-            // Gebaseerd op TrailPrint3D/utils/osm.py:
-            // - WATER: natural=water (way+relation), water~canal|river|lake (way+relation), waterway~canal|river (lijn + oever)
-            // - FOREST/PARK: grotere bossen en parken (way+relation), GEEN kleine grasveldjes of achtertuinen
-            // - CITY: landuse~residential|urban|commercial|industrial (aaneengesloten stadszones i.p.v. duizend losse kruimelhuisjes!)
             const query = `
                 [out:json][timeout:30];
                 (
                   way["natural"="water"](${bbox});
                   relation["natural"="water"](${bbox});
-                  way["water"~"river|canal|lake|reservoir|basin"](${bbox});
-                  relation["water"~"river|canal|lake|reservoir|basin"](${bbox});
+                  way["water"~"river|canal|lake|reservoir|basin|lock"](${bbox});
+                  relation["water"~"river|canal|lake|reservoir|basin|lock"](${bbox});
                   way["waterway"~"canal|river|riverbank"](${bbox});
                   way["landuse"="forest"](${bbox});
                   relation["landuse"="forest"](${bbox});
@@ -566,12 +558,12 @@
                     body: query
                 });
                 const data = await res.json();
-                const waterPolys = [], waterLines = [], naturePolys = [], cityPolys = [];
+                const waterPolys = [], rawWaterLines = [], naturePolys = [], cityPolys = [];
 
                 (data.elements || []).forEach(el => {
                     const tags = el.tags || {};
                     const isWaterArea = tags.natural === "water" || tags.waterway === "riverbank" ||
-                                        /river|canal|lake|reservoir|basin/.test(tags.water || "");
+                                        /river|canal|lake|reservoir|basin|lock/.test(tags.water || "");
                     const isWaterLine = (tags.waterway === "canal" || tags.waterway === "river") && tags.waterway !== "riverbank";
                     const isNature = tags.landuse === "forest" || tags.natural === "wood" || tags.leisure === "park";
                     const isCity = /residential|commercial|industrial/.test(tags.landuse || "");
@@ -582,9 +574,9 @@
                         const isClosed = pts.length >= 4 && Math.abs(first.lat - last.lat) < 1e-5 && Math.abs(first.lon - last.lon) < 1e-5;
 
                         if (isWaterLine && !isClosed) {
-                            // Kanaal of rivier als hartlijn -> wordt op het model een strakke doorlopende blauwe waterbaan!
-                            const widthM = tags.waterway === "canal" ? 55 : 35;
-                            waterLines.push({ pts, widthM });
+                            const parsedW = parseFloat(tags.width);
+                            const widthM = !isNaN(parsedW) && parsedW > 5 ? parsedW : (tags.waterway === "canal" ? 65 : 32);
+                            rawWaterLines.push({ pts, widthM });
                         } else if (isWaterArea && pts.length >= 3) {
                             waterPolys.push({ pts });
                         } else if (isNature && pts.length >= 3) {
@@ -601,6 +593,8 @@
                     }
                 });
 
+                // Stitch alle losse kanaal- en rivierstukken (inclusief bij sluizen/bruggen) aan elkaar tot één doorlopend lint!
+                const waterLines = stitchWayChains(rawWaterLines, 2.5e-4);
                 currentEnv = { waterPolys, waterLines, naturePolys, cityPolys };
             } catch (e) {
                 console.warn("OSM fout:", e);
@@ -608,7 +602,7 @@
         }
 
         // =====================================================================
-        // 5. GEOMETRIE HELPERS: CLIPPING, OPPERVLAKTE-FILTER & WATER/PAD-LINTEN
+        // 5. GEOMETRIE HELPERS: CLIPPING, MITER-JOIN LINTEN & WATER-DETECTIE
         // =====================================================================
         function polygonArea2D(poly) {
             let area = 0;
@@ -618,8 +612,27 @@
             return Math.abs(area) * 0.5;
         }
 
-        // Vereenvoudig polyline lichtjes (Ramer-Douglas-Peuckerachtig afstandfilter) zodat ribbels verdwijnen
-        function simplifyXZPath(pts, minDist = 0.7) {
+        function pointInPoly2D(px, pz, poly) {
+            let inside = false;
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const xi = poly[i].x, zi = poly[i].z;
+                const xj = poly[j].x, zj = poly[j].z;
+                const intersect = ((zi > pz) !== (zj > pz)) &&
+                                  (px < (xj - xi) * (pz - zi) / ((zj - zi) || 1e-9) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function distPointToSegSq2D(px, pz, ax, az, bx, bz) {
+            const dx = bx - ax, dz = bz - az;
+            const l2 = dx * dx + dz * dz;
+            if (l2 < 1e-9) return (px - ax) ** 2 + (pz - az) ** 2;
+            const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
+            return (px - (ax + t * dx)) ** 2 + (pz - (az + t * dz)) ** 2;
+        }
+
+        function simplifyXZPath(pts, minDist = 0.65) {
             if (pts.length <= 2) return pts;
             const out = [pts[0]];
             for (let i = 1; i < pts.length - 1; i++) {
@@ -649,18 +662,20 @@
             return out;
         }
 
-        // Snijd een open lijn (zoals een kanaal of route) exact op het kaartvenster in één of meer segmenten
         function clipPolylineToMapWindow(ptsXZ, m, shapeType) {
             if (ptsXZ.length < 2) return [];
-            // Subdivideer lange lijnstukken zodat het snijpunt bij de rand exact op de grens ligt
             const dense = [];
             for (let i = 0; i < ptsXZ.length - 1; i++) {
                 const a = ptsXZ[i], b = ptsXZ[i + 1];
                 const dist = Math.hypot(b.x - a.x, b.z - a.z);
-                const steps = Math.max(1, Math.ceil(dist / 1.5));
+                const steps = Math.max(1, Math.ceil(dist / 1.2));
                 for (let s = 0; s < steps; s++) {
                     const t = s / steps;
-                    dense.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+                    const extra = {};
+                    if (a.ele !== undefined && b.ele !== undefined) {
+                        extra.ele = a.ele + (b.ele - a.ele) * t;
+                    }
+                    dense.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, ...extra });
                 }
             }
             dense.push(ptsXZ[ptsXZ.length - 1]);
@@ -739,51 +754,60 @@
             return Math.abs(x) <= m.innerHalfW + 0.05;
         }
 
-        // Bouw een SCHERP 3D-lint (voor zowel het haarscherpe oranje pad als doorlopende blauwe kanalen/rivieren!)
-        function buildSharpDrapedRibbon(ptsXZ, widthMM, topOffsetMM, depthBelowMM, terrainYAtXZ) {
-            if (ptsXZ.length < 2) return null;
+        // Bouw een vloeiend 3D-lint met echte hoek-miter-berekening en vrije Y-functie per station!
+        function buildCustomYRibbon(pts, widthMM, getTopY, getBotY) {
+            if (pts.length < 2) return null;
             const halfW = widthMM / 2;
             const positions = [];
             const indices = [];
 
-            for (let i = 0; i < ptsXZ.length; i++) {
-                const curr = ptsXZ[i];
-                const prev = ptsXZ[Math.max(0, i - 1)];
-                const next = ptsXZ[Math.min(ptsXZ.length - 1, i + 1)];
+            for (let i = 0; i < pts.length; i++) {
+                const curr = pts[i];
+                const prev = pts[Math.max(0, i - 1)];
+                const next = pts[Math.min(pts.length - 1, i + 1)];
 
-                let dx = next.x - prev.x;
-                let dz = next.z - prev.z;
-                const len = Math.hypot(dx, dz) || 1;
-                dx /= len; dz /= len;
+                let d1x = curr.x - prev.x, d1z = curr.z - prev.z;
+                let d2x = next.x - curr.x, d2z = next.z - curr.z;
+                const l1 = Math.hypot(d1x, d1z), l2 = Math.hypot(d2x, d2z);
+                if (l1 > 1e-6) { d1x /= l1; d1z /= l1; } else { d1x = d2x / (l2 || 1); d1z = d2z / (l2 || 1); }
+                if (l2 > 1e-6) { d2x /= l2; d2z /= l2; } else { d2x = d1x; d2z = d1z; }
 
-                // Normaal loodrecht in XZ-vlak (met miter-beperking zodat scherpe bochten niet uitsteken)
-                const nx = -dz * halfW;
-                const nz =  dx * halfW;
+                const n1x = -d1z, n1z = d1x;
+                const n2x = -d2z, n2z = d2x;
+                let mx = n1x + n2x, mz = n1z + n2z;
+                const mLen = Math.hypot(mx, mz);
+                let nx, nz;
+                if (mLen < 1e-4) {
+                    nx = n1x * halfW; nz = n1z * halfW;
+                } else {
+                    mx /= mLen; mz /= mLen;
+                    const dot = Math.max(0.45, mx * n1x + mz * n1z); // voorkom stekels in haarspeldbochten
+                    const miterLen = Math.min(halfW * 1.8, halfW / dot);
+                    nx = mx * miterLen; nz = mz * miterLen;
+                }
 
-                const ty = terrainYAtXZ(curr.x, curr.z);
-                const topY = ty + topOffsetMM;
-                const botY = ty - depthBelowMM;
+                const topY = getTopY(curr, i);
+                const botY = getBotY(curr, i);
 
                 positions.push(
-                    curr.x + nx, botY, curr.z + nz, // 0: bottom-left
-                    curr.x + nx, topY, curr.z + nz, // 1: top-left
-                    curr.x - nx, topY, curr.z - nz, // 2: top-right
-                    curr.x - nx, botY, curr.z - nz  // 3: bottom-right
+                    curr.x + nx, botY, curr.z + nz,
+                    curr.x + nx, topY, curr.z + nz,
+                    curr.x - nx, topY, curr.z - nz,
+                    curr.x - nx, botY, curr.z - nz
                 );
             }
 
-            for (let i = 0; i < ptsXZ.length - 1; i++) {
+            for (let i = 0; i < pts.length - 1; i++) {
                 const a = i * 4, b = (i + 1) * 4;
                 indices.push(
-                    a, b, b + 1, a, b + 1, a + 1,             // linkerwand
-                    a + 1, b + 1, b + 2, a + 1, b + 2, a + 2, // bovenzijde
-                    a + 2, b + 2, b + 3, a + 2, b + 3, a + 3, // rechterwand
-                    a + 3, b + 3, b, a + 3, b, a              // onderzijde
+                    a, b, b + 1, a, b + 1, a + 1,
+                    a + 1, b + 1, b + 2, a + 1, b + 2, a + 2,
+                    a + 2, b + 2, b + 3, a + 2, b + 3, a + 3,
+                    a + 3, b + 3, b, a + 3, b, a
                 );
             }
-            // Begin- en eindvlakken sluiten
             indices.push(0, 1, 2, 0, 2, 3);
-            const last = (ptsXZ.length - 1) * 4;
+            const last = (pts.length - 1) * 4;
             indices.push(last, last + 2, last + 1, last, last + 3, last + 2);
 
             const geo = new THREE.BufferGeometry();
@@ -861,14 +885,14 @@
         }
 
         // =====================================================================
-        // 7. BOUW HET VOLLEDIGE 3D-MODEL (EXACT MAX 4 KLEUREN!)
+        // 7. BOUW HET VOLLEDIGE 3D-MODEL (VLAK WATER + BRUGGEN BOVEN WATER!)
         // =====================================================================
         function createOuterShape2D(plateSize, shapeType) {
             const shape = new THREE.Shape();
             if (shapeType === 'hex') {
                 const r = plateSize / 2;
                 for (let i = 0; i < 6; i++) {
-                    const a = (Math.PI / 3) * i; // 0°, 60°, 120°, 180°, 240°, 300° -> vlakke onder- en bovenzijde!
+                    const a = (Math.PI / 3) * i;
                     const x = r * Math.cos(a), y = r * Math.sin(a);
                     if (i === 0) shape.moveTo(x, y);
                     else shape.lineTo(x, y);
@@ -929,6 +953,7 @@
             const basePlateH = 3.6;
             const bezelTopY  = 5.4;
             const maxReliefH = 14.0 * zScale;
+            const eleSpanM   = Math.max(10, demGrid.maxEle - demGrid.minEle);
 
             const mapW = m.halfW * 2;
             const mapH = m.mapMaxZ - m.mapMinZ;
@@ -940,14 +965,129 @@
                 return { x: nx * mapW, z: mapCenterZ + nz * mapH };
             };
 
-            const terrainYAtXZ = (x, z) => {
+            const metersToModelY = (eleMeters) => {
+                const norm = Math.max(0, Math.min(1.3, (eleMeters - demGrid.minEle) / eleSpanM));
+                return basePlateH + 0.65 + norm * maxReliefH;
+            };
+
+            const rawTerrainYAtXZ = (x, z) => {
                 const nx = x / mapW;
                 const nz = (z - mapCenterZ) / mapH;
-                return basePlateH + 0.5 + sampleDEMNormalized(nx, nz) * maxReliefH;
+                return metersToModelY(sampleDEMMeters(nx, nz));
+            };
+
+            // =================================================================
+            // STAP A: BEREKEN VLAKKE, DOORLOPENDE WATERGEOMETRIE & WATERHOOGTE!
+            // =================================================================
+            // We verzamelen alle water-elementen zodat:
+            // 1) Het terreinmesh onder kanalen/meren lichtjes uitgehold wordt (echt kanaalbed, zodat hoge dijken het water nooit onderbreken!)
+            // 2) Elk waterlichaam spiegelvlak / vloeiend doorloopt op zijn lage waterlijn
+            // 3) Bruggen van het oranje pad EXACT weten waar water ligt en altijd BOVEN dat waterpeil blijven!
+            const activeWaterPolys = []; // { poly, surfaceY }
+            const activeWaterRibbons = []; // { seg, halfW, surfaceYArr }
+            const mmPerMeter = mapW / (demGrid.mapWidthMeters || 15000);
+
+            if (document.getElementById('togWater').checked) {
+                // 1. Wateroppervlakken (meren, vijvers, kanaalkommen, brede kanaal-polygonen)
+                currentEnv.waterPolys.forEach(item => {
+                    const rawXZ = simplifyXZPath(item.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.45);
+                    if (rawXZ.length < 3) return;
+                    const clipped = clipPolyToMapWindow(rawXZ, m, currentShape);
+                    if (clipped.length < 3) return;
+                    if (polygonArea2D(clipped) < minAreaMM2 * 0.85) return;
+
+                    // Water is horizontaal en ligt op het LAAGSTE kwartiel van de omliggende oevers (niet bovenop de hoge dijken!)
+                    const sampleYs = clipped.map(pt => rawTerrainYAtXZ(pt.x, pt.z)).sort((a, b) => a - b);
+                    const lowRefY = sampleYs[Math.floor(sampleYs.length * 0.2)];
+                    const surfaceY = Math.max(basePlateH + 0.45, lowRefY + 0.22);
+                    activeWaterPolys.push({ poly: clipped, surfaceY });
+                });
+
+                // 2. Doorlopende kanalen & rivieren (hartlijnen, bijv. Albertkanaal & Demer)
+                currentEnv.waterLines.forEach(wl => {
+                    const rawXZ = simplifyXZPath(wl.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.7);
+                    const clippedSegs = clipPolylineToMapWindow(rawXZ, m, currentShape);
+                    const canalWidthMM = Math.min(3.5, Math.max(1.35, wl.widthM * mmPerMeter * 1.4));
+
+                    clippedSegs.forEach(seg => {
+                        let lenMM = 0;
+                        for (let i = 1; i < seg.length; i++) lenMM += Math.hypot(seg[i].x - seg[i - 1].x, seg[i].z - seg[i - 1].z);
+                        if (lenMM < 6.0) return;
+
+                        // Bereken een super-glad, monotoon glijdend waterpeil langs het hele kanaal (negeert dijken & viaduct-hobbels in DEM!)
+                        const rawYs = seg.map(pt => rawTerrainYAtXZ(pt.x, pt.z));
+                        const smoothYs = new Float32Array(seg.length);
+                        const win = Math.max(4, Math.floor(seg.length * 0.18));
+                        for (let i = 0; i < seg.length; i++) {
+                            // Pak het lokaal lage 25e percentiel binnen een ruim venster zodat een hoge brug/dijk in de DEM het kanaalpeil NIET optilt!
+                            const slice = [];
+                            for (let k = Math.max(0, i - win); k <= Math.min(seg.length - 1, i + win); k++) {
+                                slice.push(rawYs[k]);
+                            }
+                            slice.sort((a, b) => a - b);
+                            const lowVal = slice[Math.floor(slice.length * 0.22)];
+                            smoothYs[i] = Math.max(basePlateH + 0.45, lowVal + 0.22);
+                        }
+                        // Nog 1 vloeiende gemiddelde-pass voor naadloos spiegelglad water
+                        const finalYs = new Float32Array(seg.length);
+                        for (let i = 0; i < seg.length; i++) {
+                            let s = 0, c = 0;
+                            for (let k = Math.max(0, i - 3); k <= Math.min(seg.length - 1, i + 3); k++) {
+                                s += smoothYs[k]; c++;
+                            }
+                            finalYs[i] = s / c;
+                        }
+                        activeWaterRibbons.push({ seg, widthMM: canalWidthMM, halfW: canalWidthMM / 2, surfaceYArr: finalYs });
+                    });
+                });
+            }
+
+            // Hulpfunctie: Geeft op (x, z) het lokale waterpeil terug als dit punt op of vlak naast water ligt (anders null)
+            function getWaterSurfaceYAt(x, z, marginMM = 0) {
+                let maxWaterY = null;
+                for (let i = 0; i < activeWaterRibbons.length; i++) {
+                    const wr = activeWaterRibbons[i];
+                    const threshSq = (wr.halfW + marginMM) ** 2;
+                    const pts = wr.seg;
+                    for (let j = 0; j < pts.length - 1; j++) {
+                        const d2 = distPointToSegSq2D(x, z, pts[j].x, pts[j].z, pts[j + 1].x, pts[j + 1].z);
+                        if (d2 <= threshSq) {
+                            const wy = (wr.surfaceYArr[j] + wr.surfaceYArr[j + 1]) * 0.5;
+                            if (maxWaterY === null || wy > maxWaterY) maxWaterY = wy;
+                        }
+                    }
+                }
+                for (let i = 0; i < activeWaterPolys.length; i++) {
+                    const wp = activeWaterPolys[i];
+                    if (pointInPoly2D(x, z, wp.poly)) {
+                        if (maxWaterY === null || wp.surfaceY > maxWaterY) maxWaterY = wp.surfaceY;
+                    } else if (marginMM > 0) {
+                        const threshSq = marginMM * marginMM;
+                        const poly = wp.poly;
+                        for (let j = 0; j < poly.length; j++) {
+                            const nxt = poly[(j + 1) % poly.length];
+                            if (distPointToSegSq2D(x, z, poly[j].x, poly[j].z, nxt.x, nxt.z) <= threshSq) {
+                                if (maxWaterY === null || wp.surfaceY > maxWaterY) maxWaterY = wp.surfaceY;
+                                break;
+                            }
+                        }
+                    }
+                }
+                return maxWaterY;
+            }
+
+            // Terrein-hoogtefunctie die een echt kanaalbed graaft onder waterlopen zodat hoge dijken het blauwe water NOOIT onderbreken!
+            const carvedTerrainYAtXZ = (x, z) => {
+                const rawY = rawTerrainYAtXZ(x, z);
+                const wy = getWaterSurfaceYAt(x, z, 0.35);
+                if (wy !== null) {
+                    return Math.min(rawY, wy - 0.28);
+                }
+                return rawY;
             };
 
             // -----------------------------------------------------------------
-            // SLOT 1 (BASIS): PLAQUETTE + OMLIJSTING + 3D-TERREIN + STADSZONES
+            // SLOT 1 (BASIS): PLAQUETTE + OMLIJSTING + UITGEHOLD 3D-TERREIN + STAD
             // -----------------------------------------------------------------
             const backGeo = new THREE.ExtrudeGeometry(createOuterShape2D(plateSize, currentShape), { depth: basePlateH, bevelEnabled: false });
             backGeo.rotateX(-Math.PI / 2);
@@ -963,8 +1103,8 @@
             frameMesh.castShadow = true;
             printGroup.add(frameMesh);
 
-            // 3D-Terreinmesh
-            const gx = 104, gz = 88;
+            // 3D-Terreinmesh (met uitgehold kanaalbed zodat het blauwe water overal 100% ononderbroken zichtbaar is!)
+            const gx = 112, gz = 96;
             const tPositions = [], tIndices = [];
             const gridIdx = new Int32Array((gx + 1) * (gz + 1)).fill(-1);
             let vCounter = 0;
@@ -980,7 +1120,7 @@
                             if (d > 0) { px -= d * Math.cos(ang); pz -= d * Math.cos(ang); }
                         }
                     }
-                    tPositions.push(px, terrainYAtXZ(px, pz), pz);
+                    tPositions.push(px, carvedTerrainYAtXZ(px, pz), pz);
                     gridIdx[rz * (gx + 1) + cx] = vCounter++;
                 }
             }
@@ -1023,18 +1163,14 @@
             terrainMesh.receiveShadow = true;
             printGroup.add(terrainMesh);
 
-            // Hulpfunctie: extrudeer ALLEEN grote, duidelijke zones (filtert kleine vlekjes weg op basis van mm²!)
-            // Bovendien volgt het bovenvlak nu de terreinhelling (draped top vertices) i.p.v. platte blokjes!
+            // Hulpfunctie voor gedrapeerde Natuur & Stadszones (blijven weg uit het water!)
             function addDrapedCleanPolygons(items, mat, extraHeightMM, minAreaThresholdMM2) {
                 items.forEach(item => {
                     const rawXZ = simplifyXZPath(item.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.45);
                     if (rawXZ.length < 3) return;
                     const clipped = clipPolyToMapWindow(rawXZ, m, currentShape);
                     if (clipped.length < 3) return;
-
-                    // FILTER KLEINE VLEKJES WEG! (oppervlakte op het fysieke 15-22cm printplaatje in mm²)
-                    const areaMM2 = polygonArea2D(clipped);
-                    if (areaMM2 < minAreaThresholdMM2) return;
+                    if (polygonArea2D(clipped) < minAreaThresholdMM2) return;
 
                     const shape = new THREE.Shape();
                     clipped.forEach((pt, idx) => {
@@ -1043,22 +1179,21 @@
                     });
                     shape.closePath();
 
-                    // Extrudeer een dunne plaat en drapeer daarna elke vertex exact op het glooiende 3D-terrein!
                     const slabDepth = extraHeightMM + 1.0;
                     const geo = new THREE.ExtrudeGeometry(shape, { depth: slabDepth, bevelEnabled: false });
                     geo.rotateX(-Math.PI / 2);
 
                     const pos = geo.attributes.position;
                     for (let i = 0; i < pos.count; i++) {
-                        const vx = pos.getX(i);
-                        const vy = pos.getY(i);
-                        const vz = pos.getZ(i);
-                        const ty = terrainYAtXZ(vx, vz);
-                        // In na-rotatie ligt onderkant van ExtrudeGeometry rond vy ≈ 0 en bovenkant rond vy ≈ slabDepth
+                        const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+                        const wy = getWaterSurfaceYAt(vx, vz, 0.25);
+                        const baseTy = rawTerrainYAtXZ(vx, vz);
                         if (vy > slabDepth * 0.5) {
-                            pos.setY(i, ty + extraHeightMM);
+                            // Als een bos- of stadsrand een kanaal overlapt, duw hem onder het watervlak zodat het blauwe kanaal 100% strak doorloopt!
+                            const topY = wy !== null ? (wy - 0.18) : (baseTy + extraHeightMM);
+                            pos.setY(i, topY);
                         } else {
-                            pos.setY(i, Math.max(basePlateH - 0.2, ty - 0.9));
+                            pos.setY(i, basePlateH - 0.2);
                         }
                     }
                     pos.needsUpdate = true;
@@ -1071,70 +1206,144 @@
                 });
             }
 
-            // Stadszones (zelfde AMS Slot 1 kleur als basis, subtiel 0.75 mm verhoogd reliëf, grote drempel tegen vlekjes!)
             if (document.getElementById('togCity').checked) {
-                addDrapedCleanPolygons(currentEnv.cityPolys, slot1BaseMat, 0.75, minAreaMM2 * 2.2);
+                addDrapedCleanPolygons(currentEnv.cityPolys, slot1BaseMat, 0.72, minAreaMM2 * 2.2);
             }
 
             // -----------------------------------------------------------------
-            // SLOT 3 (NATUUR): ALLEEN DUIDELIJKE BOSSEN EN PARKEN (GEEN SNIPPERS)
+            // SLOT 3 (NATUUR): BOSSEN & PARKEN
             // -----------------------------------------------------------------
             if (document.getElementById('togNature').checked) {
-                addDrapedCleanPolygons(currentEnv.naturePolys, slot3NatureMat, 0.65, minAreaMM2 * 1.4);
+                addDrapedCleanPolygons(currentEnv.naturePolys, slot3NatureMat, 0.62, minAreaMM2 * 1.4);
             }
 
             // -----------------------------------------------------------------
-            // SLOT 2 (WATER): GROTERE VIJVERS/MEREN + DOORLOPENDE KANALEN & RIVIEREN!
+            // SLOT 2 (WATER): SPIEGELVLAKKE MEREN/KOMMEN + VLOEIEND DOORLOPENDE KANALEN!
             // -----------------------------------------------------------------
-            if (document.getElementById('togWater').checked) {
-                // Wateroppervlakken (zoals grote vijvers/meren)
-                addDrapedCleanPolygons(currentEnv.waterPolys, slot2WaterMat, 0.45, minAreaMM2 * 0.9);
-
-                // Kanalen & rivieren (zoals het Albertkanaal!) als vloeiende doorlopende blauwe waterbaan
-                const mmPerMeter = mapW / (demGrid.mapWidthMeters || 15000);
-                currentEnv.waterLines.forEach(wl => {
-                    const rawXZ = simplifyXZPath(wl.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.8);
-                    const clippedSegs = clipPolylineToMapWindow(rawXZ, m, currentShape);
-                    // Schaal kanaalbreedte realistisch op het printbed (min 1.2 mm zodat een 0.4mm nozzle hem altijd strak print!)
-                    const canalWidthMM = Math.min(3.4, Math.max(1.25, wl.widthM * mmPerMeter * 1.35));
-                    clippedSegs.forEach(seg => {
-                        // Filter piepkleine sloot-stukjes korter dan 6 mm weg
-                        let lenMM = 0;
-                        for (let i = 1; i < seg.length; i++) lenMM += Math.hypot(seg[i].x - seg[i - 1].x, seg[i].z - seg[i - 1].z);
-                        if (lenMM < 6.0) return;
-
-                        const canalGeo = buildSharpDrapedRibbon(seg, canalWidthMM, 0.48, 0.8, terrainYAtXZ);
-                        if (canalGeo) {
-                            const canalMesh = new THREE.Mesh(canalGeo, slot2WaterMat);
-                            canalMesh.receiveShadow = true;
-                            printGroup.add(canalMesh);
-                        }
-                    });
+            activeWaterPolys.forEach(wp => {
+                const shape = new THREE.Shape();
+                wp.poly.forEach((pt, idx) => {
+                    if (idx === 0) shape.moveTo(pt.x, -pt.z);
+                    else shape.lineTo(pt.x, -pt.z);
                 });
-            }
+                shape.closePath();
+
+                const botY = basePlateH - 0.2;
+                const depth = Math.max(0.5, wp.surfaceY - botY);
+                const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+                geo.rotateX(-Math.PI / 2);
+                const mesh = new THREE.Mesh(geo, slot2WaterMat);
+                mesh.position.y = botY;
+                mesh.receiveShadow = true;
+                printGroup.add(mesh);
+            });
+
+            activeWaterRibbons.forEach(wr => {
+                const canalGeo = buildCustomYRibbon(
+                    wr.seg,
+                    wr.widthMM,
+                    (_pt, idx) => wr.surfaceYArr[idx],
+                    () => basePlateH - 0.2
+                );
+                if (canalGeo) {
+                    const canalMesh = new THREE.Mesh(canalGeo, slot2WaterMat);
+                    canalMesh.receiveShadow = true;
+                    printGroup.add(canalMesh);
+                }
+            });
 
             // -----------------------------------------------------------------
-            // SLOT 4 (ROUTE + TEKST): HAARSCHERP ORANJE/ROOD PAD + 3D PLAQUETTE TEKST
+            // SLOT 4 (ROUTE + TEKST): BRUGGEN ALTIJD BOVEN WATER + ECHTE GPX HOOGTE!
             // -----------------------------------------------------------------
-            const rawRouteXZ = simplifyXZPath(currentPoints.map(p => latLonToXZ(p.lat, p.lon)), 0.45);
-            const routeSegments = clipPolylineToMapWindow(rawRouteXZ, m, currentShape);
+            // Controleer of het GPX-bestand bruikbare <ele> hoogtedata bevat
+            const gpxEles = currentPoints.map(p => p.ele).filter(e => e !== 0 && !isNaN(e));
+            const hasGpxEle = gpxEles.length > currentPoints.length * 0.5;
+            let gpxOffsetM = 0;
+            if (hasGpxEle) {
+                // Kalibreer eventuele GPS/barometer-offset t.o.v. het DEM-terrein zodat GPX en kaart exact op dezelfde zeespiegel liggen
+                let diffSum = 0, cnt = 0;
+                for (let i = 0; i < currentPoints.length; i += Math.max(1, Math.floor(currentPoints.length / 40))) {
+                    const p = currentPoints[i];
+                    const xz = latLonToXZ(p.lat, p.lon);
+                    const demM = sampleDEMMeters(xz.x / mapW, (xz.z - mapCenterZ) / mapH);
+                    diffSum += (demM - p.ele);
+                    cnt++;
+                }
+                gpxOffsetM = cnt > 0 ? diffSum / cnt : 0;
+            }
+
+            const rawRoutePts = currentPoints.map(p => {
+                const xz = latLonToXZ(p.lat, p.lon);
+                return { x: xz.x, z: xz.z, ele: hasGpxEle ? (p.ele + gpxOffsetM) : undefined };
+            });
+
+            // Vereenvoudig heel licht met behoud van hoogte
+            const cleanRoutePts = [rawRoutePts[0]];
+            for (let i = 1; i < rawRoutePts.length - 1; i++) {
+                const last = cleanRoutePts[cleanRoutePts.length - 1];
+                if (Math.hypot(rawRoutePts[i].x - last.x, rawRoutePts[i].z - last.z) >= 0.45) {
+                    cleanRoutePts.push(rawRoutePts[i]);
+                }
+            }
+            cleanRoutePts.push(rawRoutePts[rawRoutePts.length - 1]);
+
+            const routeSegments = clipPolylineToMapWindow(cleanRoutePts, m, currentShape);
 
             routeSegments.forEach(seg => {
-                // Subdivideer elk recht stuk om de 0.9 mm zodat het scherpe lint overal exact het DEM-reliëf en kanaalbruggen volgt
+                // Fijn bemonsteren om de 0.75 mm zodat elke brug en oever haarscherp wordt gevolgd
                 const fineSeg = [];
                 for (let i = 0; i < seg.length - 1; i++) {
                     const a = seg[i], b = seg[i + 1];
                     const d = Math.hypot(b.x - a.x, b.z - a.z);
-                    const steps = Math.max(1, Math.ceil(d / 0.9));
+                    const steps = Math.max(1, Math.ceil(d / 0.75));
                     for (let s = 0; s < steps; s++) {
                         const t = s / steps;
-                        fineSeg.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+                        const ele = (a.ele !== undefined && b.ele !== undefined) ? (a.ele + (b.ele - a.ele) * t) : undefined;
+                        fineSeg.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, ele });
                     }
                 }
                 fineSeg.push(seg[seg.length - 1]);
 
-                // Scherp rechthoekig padprofiel (steekt strak 1.35 mm boven terrein/stad/water uit)
-                const sharpRouteGeo = buildSharpDrapedRibbon(fineSeg, routeWidthMM, 1.35, 0.9, terrainYAtXZ);
+                // Bereken voor elk punt op het pad de doel-bovenkant Y:
+                // 1) Minimaal 1.25 mm boven het lokale maaiveld/stadszone/bos
+                // 2) Als GPX <ele> hoger is (bijv. klim op kanaalbrug of viaduct!), neem die echte GPX-brughoogte mee!
+                // 3) BRUG-GARANTIE: kruist het pad water/kanaal (inclusief 1.8 mm oprit-marge)? Dan ligt de bovenkant ALTIJD minimaal 1.55 mm BOVEN het watervlak!
+                const rawTopYs = new Float32Array(fineSeg.length);
+                for (let i = 0; i < fineSeg.length; i++) {
+                    const pt = fineSeg[i];
+                    const demGroundY = rawTerrainYAtXZ(pt.x, pt.z);
+                    const gpxGroundY = pt.ele !== undefined ? metersToModelY(pt.ele) : demGroundY;
+                    // Neem het maximum van DEM en gekalibreerde GPX zodat een brugdek in je GPX nooit door de platte DEM naar beneden wordt getrokken
+                    let targetTopY = Math.max(demGroundY, gpxGroundY) + 1.35;
+
+                    const waterNearY = getWaterSurfaceYAt(pt.x, pt.z, 1.8);
+                    if (waterNearY !== null) {
+                        targetTopY = Math.max(targetTopY, waterNearY + 1.6);
+                    }
+                    rawTopYs[i] = targetTopY;
+                }
+
+                // Vloeiende 5-punts brug-oprit smoothing zodat een brug geen plotseling trappetje maakt maar een mooie natuurlijke brugboog vormt
+                const smoothTopYs = new Float32Array(fineSeg.length);
+                for (let i = 0; i < fineSeg.length; i++) {
+                    let sum = 0, cnt = 0;
+                    for (let k = Math.max(0, i - 3); k <= Math.min(fineSeg.length - 1, i + 3); k++) {
+                        sum += rawTopYs[k];
+                        cnt++;
+                    }
+                    // Zorg dat smoothing het punt boven het water NOOIT onder de veilige brughoogte duwt!
+                    const waterExactY = getWaterSurfaceYAt(fineSeg[i].x, fineSeg[i].z, 0.8);
+                    const minSafeBridgeY = waterExactY !== null ? (waterExactY + 1.5) : 0;
+                    smoothTopYs[i] = Math.max(sum / cnt, minSafeBridgeY);
+                }
+
+                // Het oranje pad krijgt een solide voet tot in de onderplaat/water zodat de brug naadloos en zonder overhangs print op je Bambu Lab A1!
+                const sharpRouteGeo = buildCustomYRibbon(
+                    fineSeg,
+                    routeWidthMM,
+                    (_pt, idx) => smoothTopYs[idx],
+                    () => basePlateH - 0.15
+                );
                 if (sharpRouteGeo) {
                     const routeMesh = new THREE.Mesh(sharpRouteGeo, slot4RouteMat);
                     routeMesh.castShadow = true;
@@ -1142,7 +1351,7 @@
                 }
             });
 
-            // Alle 3D-tekst op het onderste paneel gebruikt OOK slot4RouteMat -> Totaal blijft STRIKT max. 4 kleuren!
+            // 3D-tekst onderaan (gebruikt ook slot4RouteMat -> totaal blijft strikt max. 4 AMS-kleuren!)
             if (loadedFont) {
                 const panelCenterZ = (m.textMinZ + m.textMaxZ) / 2;
                 const panelSpanZ = m.textMaxZ - m.textMinZ;
@@ -1185,7 +1394,7 @@
         }
 
         // =====================================================================
-        // 8. LAAD ROUTE (DEMO LANGS ALBERTKANAAL HASSELT/DIEPENBEEK OF EIGEN GPX)
+        // 8. LAAD ROUTE (DEMO MET KANAALBRUGGEN BIJ HASSELT/DIEPENBEEK OF EIGEN GPX)
         // =====================================================================
         async function processNewRoute(nameStr, pts, firstTime = null, lastTime = null) {
             currentPoints = pts;
@@ -1196,11 +1405,11 @@
             const aspect = (m.halfW * 2) / (m.mapMaxZ - m.mapMinZ);
             const bounds = computeGeoWindowBounds(pts, aspect);
 
-            setStatus("Terrein, kanalen & omgeving laden...", "loading");
+            setStatus("Terrein, kanalen & bruggen berekenen...", "loading");
             updateMinimap();
 
             const [dem] = await Promise.all([
-                fetchRealTerrariumDEM(bounds, 104, 104),
+                fetchRealTerrariumDEM(bounds, 108, 108),
                 fetchEnvironmentOSM(bounds)
             ]);
             demGrid = dem;
@@ -1209,16 +1418,15 @@
             setStatus(`Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
         }
 
-        // Start-demo bij Hasselt / Albertkanaal / Bokrijk zodat je het kanaal & vlekjesfilter direct live ziet!
         function loadInitialDemo() {
             const demoCoords = [
-                [50.9310, 5.3380, 39], [50.9395, 5.3460, 36], [50.9455, 5.3680, 35],
+                [50.9310, 5.3380, 39], [50.9395, 5.3460, 44], [50.9455, 5.3680, 35],
                 [50.9495, 5.3980, 37], [50.9535, 5.4260, 41], [50.9610, 5.4420, 46],
-                [50.9540, 5.4510, 44], [50.9445, 5.4240, 38], [50.9400, 5.3950, 37],
+                [50.9540, 5.4510, 44], [50.9410, 5.4320, 45], [50.9365, 5.4050, 37],
                 [50.9360, 5.3660, 38], [50.9310, 5.3380, 39]
             ];
             const pts = demoCoords.map(c => ({ lat: c[0], lon: c[1], ele: c[2] }));
-            processNewRoute("ALBERTKANAAL RUN", pts);
+            processNewRoute("MORNING RUN", pts);
         }
 
         document.getElementById('gpxInput').addEventListener('change', function(e) {
@@ -1251,7 +1459,7 @@
                 const cleanName = nameNode ? nameNode.textContent : file.name.replace(/\.gpx$/i, "");
 
                 if (pts.length > 1) {
-                    const step = Math.max(1, Math.floor(pts.length / 550));
+                    const step = Math.max(1, Math.floor(pts.length / 600));
                     const sampled = pts.filter((_, idx) => idx % step === 0 || idx === pts.length - 1);
                     await processNewRoute(cleanName, sampled, firstTime, lastTime);
                 } else {
@@ -1276,7 +1484,7 @@
                     const bounds = computeGeoWindowBounds(currentPoints, aspect);
                     setStatus("Vorm bijwerken...", "loading");
                     const [dem] = await Promise.all([
-                        fetchRealTerrariumDEM(bounds, 104, 104),
+                        fetchRealTerrariumDEM(bounds, 108, 108),
                         fetchEnvironmentOSM(bounds)
                     ]);
                     demGrid = dem;
