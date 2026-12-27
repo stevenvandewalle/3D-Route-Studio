@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Route Plaque Studio v2.9 (Max 4 AMS Kleuren)</title>
+    <title>3D Route Plaque Studio v3.0 (Bambu 4-Kleuren .3MF)</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -100,13 +100,15 @@
         }
         .toggle-row label { font-weight: 500; gap: 4px; align-items: center; cursor: pointer; }
 
-        .btn-group { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 4px; }
+        .btn-group { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; }
         .btn {
-            padding: 10px; border: none; border-radius: 6px; font-weight: bold;
-            cursor: pointer; transition: 0.2s; font-size: 0.83rem;
+            padding: 10px 10px; border: none; border-radius: 6px; font-weight: bold;
+            cursor: pointer; transition: 0.2s; font-size: 0.81rem;
         }
-        .btn-primary { background: #fc4c02; color: white; }
+        .btn-primary { background: #fc4c02; color: white; flex: 1; }
         .btn-primary:hover { background: #e04402; }
+        .btn-secondary { background: #334155; color: #cbd5e1; }
+        .btn-secondary:hover { background: #475569; }
 
         #statusBadge {
             display: inline-block; padding: 2px 8px; border-radius: 4px;
@@ -130,7 +132,7 @@
         #topViewBtn:hover { background: #475569; }
         #hint { position: absolute; bottom: 14px; right: 18px; font-size: 0.74rem; color: #64748b; pointer-events: none; }
 
-        /* LAAD-POPUP MET VOORTGANGSBALK (0% -> 100%) */
+        /* LAAD-POPUP (0% -> 100%) */
         #loadingModal {
             position: fixed;
             inset: 0;
@@ -198,6 +200,7 @@
     </style>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
     <script type="importmap">
         {
             "imports": {
@@ -209,7 +212,6 @@
 </head>
 <body>
 
-    <!-- Laad-popup (0% -> 100%) -->
     <div id="loadingModal">
         <div class="loader-card">
             <div class="loader-top">
@@ -227,9 +229,9 @@
         <div>
             <div class="title-row">
                 <h1>3D Route Plaque Studio</h1>
-                <span class="version-pill">v2.9</span>
+                <span class="version-pill">v3.0</span>
             </div>
-            <p class="sub">20× sneller laden · Live 0–100% popup · Gesloten witte zijkanten</p>
+            <p class="sub">0 Open Edges (Manifold) · Directe 4-kleuren .3MF voor Bambu Studio</p>
         </div>
 
         <div class="control-group">
@@ -335,14 +337,15 @@
         </div>
 
         <div class="btn-group">
-            <button class="btn btn-primary" id="exportBtn">Download Plaquette (.STL · v2.9)</button>
+            <button class="btn btn-primary" id="export3mfBtn">Download 4-Kleuren .3MF (Bambu)</button>
+            <button class="btn btn-secondary" id="exportBtn" title="Enkelkleur STL">.STL</button>
         </div>
     </div>
 
     <div id="viewer">
         <div id="compassBox">
-            <span class="version-pill">Build v2.9</span>
-            <span>⬆ <strong>NOORD</strong> bovenaan · <strong>Max 4 kleuren</strong></span>
+            <span class="version-pill">Build v3.0</span>
+            <span>⬆ <strong>NOORD</strong> bovenaan · <strong>Bambu .3MF 4-Kleuren</strong></span>
             <button id="topViewBtn">Recht van boven</button>
         </div>
         <div id="hint">Muis: Draaien (links) · Zoomen (scroll) · Slepen (rechts)</div>
@@ -373,7 +376,6 @@
             if (stepText) loaderStep.textContent = stepText;
         }
 
-        // Laat het percentage tijdens een netwerk-wachtstap (OSM/DEM) soepel oplopen tot `capPct` zodat de UI nooit stilstaat
         function startProgressCreep(capPct) {
             stopProgressCreep();
             creepTimer = setInterval(() => {
@@ -394,8 +396,8 @@
 
         async function finishLoader() {
             stopProgressCreep();
-            showLoader(100, 'Klaar! 3D-model weergeven...');
-            await new Promise(r => setTimeout(r, 240));
+            showLoader(100, 'Klaar!');
+            await new Promise(r => setTimeout(r, 220));
             loadingModal.classList.remove('visible');
         }
 
@@ -430,7 +432,7 @@
         }
 
         // =====================================================================
-        // 2. THREE.JS SCENE & EXACT 4 AMS MATERIALEN
+        // 2. THREE.JS SCENE & EXACT 4 AMS MATERIALEN (MET EIGEN SLOT-TAG)
         // =====================================================================
         const viewer = document.getElementById('viewer');
         const scene = new THREE.Scene();
@@ -480,9 +482,16 @@
         scene.add(printGroup);
 
         const slot1BaseMat   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.78, flatShading: true });
+        slot1BaseMat.userData = { slot: 1, name: "AMS1_Plaquette_Stad" };
+
         const slot2WaterMat  = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25 });
+        slot2WaterMat.userData = { slot: 2, name: "AMS2_Water" };
+
         const slot3NatureMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.76 });
+        slot3NatureMat.userData = { slot: 3, name: "AMS3_Natuur" };
+
         const slot4RouteMat  = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.32 });
+        slot4RouteMat.userData = { slot: 4, name: "AMS4_Route_Tekst" };
 
         let loadedFont = null;
         new FontLoader().load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', (font) => {
@@ -498,7 +507,7 @@
         let lastFetchedOsmBounds = null;
         let currentShape = 'square';
         let demGrid = null;
-        const globalTileCache = new Map(); // Onthoudt gedownloade satelliettegels zodat vorm/formaat wisselen razendsnel is!
+        const globalTileCache = new Map();
 
         const statusBadge = document.getElementById('statusBadge');
         function setStatus(text, type = "") {
@@ -627,7 +636,7 @@
         }
 
         // =====================================================================
-        // 4. ROBUUSTE & SNELLE OSM PARSER (MET FALLBACK MIRRORS + BBOX CACHE!)
+        // 4. ROBUUSTE & SNELLE OSM PARSER
         // =====================================================================
         function stitchWayChains(chains, eps = 1.5e-4) {
             const list = chains.map(c => ({ pts: c.pts.slice(), widthM: c.widthM || 45 }));
@@ -699,7 +708,6 @@
                 e: bounds.maxLon + padLon
             };
 
-            // Als we alleen tussen Vierkant, Rechthoek en 6-hoek wisselen op dezelfde route, zit alles al in het geheugen -> 0 sec netwerk-wachttijd!
             if (!forceRefresh && lastFetchedOsmBounds &&
                 bounds.minLat >= lastFetchedOsmBounds.s && bounds.maxLat <= lastFetchedOsmBounds.n &&
                 bounds.minLon >= lastFetchedOsmBounds.w && bounds.maxLon <= lastFetchedOsmBounds.e) {
@@ -709,7 +717,6 @@
             const wBbox = `${reqBox.s},${reqBox.w},${reqBox.n},${reqBox.e}`;
             const bbox  = `${bounds.minLat - padLat * 0.4},${bounds.minLon - padLon * 0.4},${bounds.maxLat + padLat * 0.4},${bounds.maxLon + padLon * 0.4}`;
 
-            // `out qt geom;` sorteert op quadtree en laat onnodige metadata weg -> tot 2× sneller antwoord van Overpass!
             const query = `
                 [out:json][timeout:25];
                 (
@@ -802,7 +809,7 @@
         }
 
         // =====================================================================
-        // 5. VECTOR-POLYGON CLIPPING & INSET
+        // 5. VECTOR-POLYGON CLIPPING & 100% WATERDICHTE (MANIFOLD) BOUWERS!
         // =====================================================================
         function signedPolygonArea2D(poly) {
             let area = 0;
@@ -980,17 +987,6 @@
             return Math.abs(x) <= (m.innerHalfW - inset + 0.02);
         }
 
-        function getExactMapWindowPolygonXZ(m, shapeType, inset = 0) {
-            const big = Math.max(m.halfW, m.halfH) * 2.5;
-            const poly = [
-                { x: -big, z: m.mapMinZ + inset },
-                { x:  big, z: m.mapMinZ + inset },
-                { x:  big, z: m.mapMaxZ - inset },
-                { x: -big, z: m.mapMaxZ - inset }
-            ];
-            return clipPolyToMapWindow(poly, m, shapeType, inset);
-        }
-
         function clipPolylineToMapWindow(ptsXZ, m, shapeType, inset = 0) {
             if (ptsXZ.length < 2) return [];
             const dense = [];
@@ -1019,6 +1015,7 @@
             return segments;
         }
 
+        // 100% WATERDICHTE (0 OPEN EDGES) LINT-BUILDER MET CORRECTE EINDKAPPEN!
         function buildCustomYRibbon(pts, widthMM, getTopY, getBotY) {
             if (pts.length < 2) return null;
             const halfW = widthMM / 2;
@@ -1054,25 +1051,27 @@
                 const botY = getBotY(curr, i);
 
                 positions.push(
-                    curr.x + nx, botY, curr.z + nz,
-                    curr.x + nx, topY, curr.z + nz,
-                    curr.x - nx, topY, curr.z - nz,
-                    curr.x - nx, botY, curr.z - nz
+                    curr.x + nx, botY, curr.z + nz, // 0: bot-left
+                    curr.x + nx, topY, curr.z + nz, // 1: top-left
+                    curr.x - nx, topY, curr.z - nz, // 2: top-right
+                    curr.x - nx, botY, curr.z - nz  // 3: bot-right
                 );
             }
 
+            // Consistente outward-winding voor alle 4 de buiswanden + 2 eindkapjes -> 0 open edges!
             for (let i = 0; i < pts.length - 1; i++) {
                 const a = i * 4, b = (i + 1) * 4;
                 indices.push(
-                    a, b, b + 1, a, b + 1, a + 1,
-                    a + 1, b + 1, b + 2, a + 1, b + 2, a + 2,
-                    a + 2, b + 2, b + 3, a + 2, b + 3, a + 3,
-                    a + 3, b + 3, b, a + 3, b, a
+                    a,     a + 1, b + 1,   a,     b + 1, b,     // linkerwand
+                    a + 1, a + 2, b + 2,   a + 1, b + 2, b + 1, // bovenkant
+                    a + 2, a + 3, b + 3,   a + 2, b + 3, b + 2, // rechterwand
+                    a + 3, a,     b,       a + 3, b,     b + 3  // onderkant
                 );
             }
-            indices.push(0, 1, 2, 0, 2, 3);
+            // Startkap (normaal wijst naar achteren) & Eindkap (normaal wijst naar voren)
+            indices.push(0, 3, 2, 0, 2, 1);
             const last = (pts.length - 1) * 4;
-            indices.push(last, last + 2, last + 1, last, last + 3, last + 2);
+            indices.push(last, last + 1, last + 2, last, last + 2, last + 3);
 
             const geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -1179,8 +1178,152 @@
         }
 
         // =====================================================================
-        // 7. V2.9 SUPER-SNELLE 3D OPBOUW (ZONDER TRAGE RAYCASTER, MET 2D HOOGTEBUFFER!)
+        // 7. V3.0 TOPOLOGISCH 100% GESLOTEN (0 OPEN EDGES!) TERREINMESH
         // =====================================================================
+        // Waarom v2.9 "1250 open edges" gaf in Bambu Studio:
+        // De buitenwand had meer tussenpunten en +0.04mm Y-offset dan de geclipte bovenvlak-driehoeken!
+        // Oplossing in v3.0:
+        // 1) We bouwen eerst alle geclipte bovenvlak-driehoeken met een exacte 2D-vertex-las-tabel (snap op 0.001 mm).
+        // 2) Daarna tellen we elke gerichte rand (u -> v) van het bovenvlak: ELKE rand waarvan de omgekeerde (v -> u) NIET voorkomt,
+        //    is per definitie een buitenrand van het bovenvlak!
+        // 3) Aan precies DIE exacte buitenrand-indices hangen we de verticale zijwand naar `bottomY` én het bodemvlak!
+        // Resultaat: ELKE rand in het hele terreinmesh wordt door exact 2 driehoeken gedeeld -> Wiskundig 0 open edges!
+        function buildWatertightManifoldTerrain(m, shapeType, gx, gz, terrainYFn, bottomY) {
+            const mapW = m.halfW * 2;
+            const mapH = m.mapMaxZ - m.mapMinZ;
+
+            const topXZ = []; // [{x, y, z}]
+            const vertMap = new Map();
+            const getWeldedTopVert = (x, z) => {
+                const kx = Math.round(x * 1000);
+                const kz = Math.round(z * 1000);
+                const key = `${kx}_${kz}`;
+                let idx = vertMap.get(key);
+                if (idx !== undefined) return idx;
+                const sx = kx / 1000;
+                const sz = kz / 1000;
+                idx = topXZ.length;
+                topXZ.push({ x: sx, y: terrainYFn(sx, sz), z: sz });
+                vertMap.set(key, idx);
+                return idx;
+            };
+
+            const topTris = [];
+            const addTopTri = (p0, p1, p2) => {
+                const i0 = getWeldedTopVert(p0.x, p0.z);
+                const i1 = getWeldedTopVert(p1.x, p1.z);
+                const i2 = getWeldedTopVert(p2.x, p2.z);
+                if (i0 === i1 || i1 === i2 || i2 === i0) return;
+                const a = topXZ[i0], b = topXZ[i1], c = topXZ[i2];
+                // Zorg dat normaal naar +Y (boven) wijst: in Three.js (X rechts, Y boven, Z naar kijker) wijst (b-a)x(c-a) naar +Y als (b.z-a.z)*(c.x-a.x) - (b.x-a.x)*(c.z-a.z) > 0
+                const crossY = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+                if (Math.abs(crossY) < 1e-9) return;
+                if (crossY > 0) topTris.push(i0, i1, i2);
+                else topTris.push(i0, i2, i1);
+            };
+
+            for (let rz = 0; rz < gz; rz++) {
+                const z0 = m.mapMinZ + (rz / gz) * mapH;
+                const z1 = m.mapMinZ + ((rz + 1) / gz) * mapH;
+                for (let cx = 0; cx < gx; cx++) {
+                    const x0 = -m.halfW + (cx / gx) * mapW;
+                    const x1 = -m.halfW + ((cx + 1) / gx) * mapW;
+
+                    const c00 = isPointInMapWindow(x0, z0, m, shapeType, 0);
+                    const c10 = isPointInMapWindow(x1, z0, m, shapeType, 0);
+                    const c11 = isPointInMapWindow(x1, z1, m, shapeType, 0);
+                    const c01 = isPointInMapWindow(x0, z1, m, shapeType, 0);
+
+                    if (c00 && c10 && c11 && c01) {
+                        const p00 = { x: x0, z: z0 }, p10 = { x: x1, z: z0 };
+                        const p11 = { x: x1, z: z1 }, p01 = { x: x0, z: z1 };
+                        addTopTri(p00, p01, p10);
+                        addTopTri(p10, p01, p11);
+                    } else {
+                        const cellPoly = [
+                            { x: x0, z: z0 },
+                            { x: x1, z: z0 },
+                            { x: x1, z: z1 },
+                            { x: x0, z: z1 }
+                        ];
+                        const clipped = clipPolyToMapWindow(cellPoly, m, shapeType, 0);
+                        if (clipped.length >= 3) {
+                            for (let t = 1; t < clipped.length - 1; t++) {
+                                addTopTri(clipped[0], clipped[t], clipped[t + 1]);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Vind exact alle ongedeelde buitenranden (directed half-edges u -> v waarvan v -> u ontbreekt)
+            const directedEdges = new Set();
+            for (let i = 0; i < topTris.length; i += 3) {
+                const a = topTris[i], b = topTris[i + 1], c = topTris[i + 2];
+                directedEdges.add(`${a}_${b}`);
+                directedEdges.add(`${b}_${c}`);
+                directedEdges.add(`${c}_${a}`);
+            }
+
+            const boundaryEdges = []; // [[u, v], ...] in exact dezelfde omlooprichting als de bovenvlak-driehoeken!
+            for (let i = 0; i < topTris.length; i += 3) {
+                const tri = [topTris[i], topTris[i + 1], topTris[i + 2]];
+                for (let e = 0; e < 3; e++) {
+                    const u = tri[e], v = tri[(e + 1) % 3];
+                    if (!directedEdges.has(`${v}_${u}`)) {
+                        boundaryEdges.push([u, v]);
+                    }
+                }
+            }
+
+            // Bouw de definitieve geïndexeerde positie-buffer:
+            // - alle top-vertices (0 .. N-1)
+            // - voor elke unieke boundary-vertex een exact bijbehorende bottom-vertex op bottomY
+            // - 1 bodem-centrumvertex om de onderkant 100% waterdicht te sluiten met precies dezelfde boundary-ring!
+            const positions = [];
+            for (let i = 0; i < topXZ.length; i++) {
+                positions.push(topXZ[i].x, topXZ[i].y, topXZ[i].z);
+            }
+
+            const botIndexMap = new Map();
+            const getBotVert = (topIdx) => {
+                let bi = botIndexMap.get(topIdx);
+                if (bi !== undefined) return bi;
+                bi = positions.length / 3;
+                positions.push(topXZ[topIdx].x, bottomY, topXZ[topIdx].z);
+                botIndexMap.set(topIdx, bi);
+                return bi;
+            };
+
+            const centerBotIdx = positions.length / 3;
+            positions.push(0, bottomY, (m.mapMinZ + m.mapMaxZ) * 0.5);
+
+            const indices = topTris.slice();
+
+            // Sluit elke buitenrand (u -> v) met een zijwand-quad + bodem-driehoek met tegenovergestelde half-edges -> 0 open edges!
+            for (let i = 0; i < boundaryEdges.length; i++) {
+                const u = boundaryEdges[i][0];
+                const v = boundaryEdges[i][1];
+                const bu = getBotVert(u);
+                const bv = getBotVert(v);
+
+                // Bovenvlak gebruikte (u -> v), dus de zijwand MOET (v -> u) gebruiken voor naadloze manifold-aansluiting én naar buiten wijzende normaal!
+                indices.push(v, u, bu);
+                indices.push(v, bu, bv);
+
+                // Zijwand gebruikte onderaan (bu -> bv), dus bodemvlak gebruikt (bv -> bu -> centerBotIdx) met normaal naar -Y!
+                indices.push(bv, bu, centerBotIdx);
+            }
+
+            // Voor scherpe verlichting in Three.js zonder dat Bambu Studio open edges ziet:
+            // computeVertexNormals op dit 100% gelaste mesh (met flatShading: true op slot1BaseMat geeft dit zowel vlijmscherpe witte zijkanten in de browser als 0 open edges in de export!)
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geo.setIndex(indices);
+            geo.computeVertexNormals();
+            return geo;
+        }
+
         function createOuterShape2D(plateSize, shapeType) {
             const shape = new THREE.Shape();
             if (shapeType === 'hex') {
@@ -1210,140 +1353,6 @@
             return shape;
         }
 
-        function buildExactClippedTerrainAndWalls(m, shapeType, gx, gz, terrainYFn, bottomY) {
-            const mapW = m.halfW * 2;
-            const mapH = m.mapMaxZ - m.mapMinZ;
-            const positions = [];
-            const indices = [];
-            let vertCount = 0;
-
-            const addTri3D = (p0, p1, p2) => {
-                const i0 = vertCount++; positions.push(p0.x, terrainYFn(p0.x, p0.z), p0.z);
-                const i1 = vertCount++; positions.push(p1.x, terrainYFn(p1.x, p1.z), p1.z);
-                const i2 = vertCount++; positions.push(p2.x, terrainYFn(p2.x, p2.z), p2.z);
-                const crossY = (p1.z - p0.z) * (p2.x - p0.x) - (p1.x - p0.x) * (p2.z - p0.z);
-                if (crossY >= 0) indices.push(i0, i1, i2);
-                else indices.push(i0, i2, i1);
-            };
-
-            const gridIdx = new Int32Array((gx + 1) * (gz + 1)).fill(-1);
-            const gridInside = new Uint8Array((gx + 1) * (gz + 1));
-
-            for (let rz = 0; rz <= gz; rz++) {
-                const z = m.mapMinZ + (rz / gz) * mapH;
-                for (let cx = 0; cx <= gx; cx++) {
-                    const x = -m.halfW + (cx / gx) * mapW;
-                    const k = rz * (gx + 1) + cx;
-                    if (isPointInMapWindow(x, z, m, shapeType, 0)) {
-                        gridInside[k] = 1;
-                        gridIdx[k] = vertCount++;
-                        positions.push(x, terrainYFn(x, z), z);
-                    }
-                }
-            }
-
-            for (let rz = 0; rz < gz; rz++) {
-                const z0 = m.mapMinZ + (rz / gz) * mapH;
-                const z1 = m.mapMinZ + ((rz + 1) / gz) * mapH;
-                for (let cx = 0; cx < gx; cx++) {
-                    const x0 = -m.halfW + (cx / gx) * mapW;
-                    const x1 = -m.halfW + ((cx + 1) / gx) * mapW;
-
-                    const k00 = rz * (gx + 1) + cx;
-                    const k10 = k00 + 1;
-                    const k01 = (rz + 1) * (gx + 1) + cx;
-                    const k11 = k01 + 1;
-
-                    const inSum = gridInside[k00] + gridInside[k10] + gridInside[k01] + gridInside[k11];
-                    if (inSum === 4) {
-                        const a = gridIdx[k00], b = gridIdx[k10], c = gridIdx[k01], d = gridIdx[k11];
-                        indices.push(a, c, b, b, c, d);
-                    } else {
-                        const cellPoly = [
-                            { x: x0, z: z0 },
-                            { x: x1, z: z0 },
-                            { x: x1, z: z1 },
-                            { x: x0, z: z1 }
-                        ];
-                        const clipped = clipPolyToMapWindow(cellPoly, m, shapeType, 0);
-                        if (clipped.length >= 3) {
-                            for (let t = 1; t < clipped.length - 1; t++) {
-                                addTri3D(clipped[0], clipped[t], clipped[t + 1]);
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Gesloten buitenwand in de basiskleur van het plaatje
-            const winOutline = getExactMapWindowPolygonXZ(m, shapeType, 0);
-            if (winOutline.length >= 3) {
-                const centerX = 0;
-                const centerZ = (m.mapMinZ + m.mapMaxZ) * 0.5;
-                const fineStep = Math.min(mapW / gx, mapH / gz) * 0.55;
-
-                const densePerim = [];
-                for (let i = 0; i < winOutline.length; i++) {
-                    const a = winOutline[i];
-                    const b = winOutline[(i + 1) % winOutline.length];
-                    const dist = Math.hypot(b.x - a.x, b.z - a.z);
-                    const steps = Math.max(1, Math.ceil(dist / fineStep));
-                    for (let s = 0; s < steps; s++) {
-                        const t = s / steps;
-                        densePerim.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
-                    }
-                }
-
-                const pLen = densePerim.length;
-                for (let i = 0; i < pLen; i++) {
-                    const a = densePerim[i];
-                    const b = densePerim[(i + 1) % pLen];
-                    const topYa = terrainYFn(a.x, a.z) + 0.04;
-                    const topYb = terrainYFn(b.x, b.z) + 0.04;
-
-                    const iTopA = vertCount++; positions.push(a.x, topYa, a.z);
-                    const iBotA = vertCount++; positions.push(a.x, bottomY, a.z);
-                    const iTopB = vertCount++; positions.push(b.x, topYb, b.z);
-                    const iBotB = vertCount++; positions.push(b.x, bottomY, b.z);
-
-                    const nx = -(b.z - a.z);
-                    const nz =  (b.x - a.x);
-                    const midX = (a.x + b.x) * 0.5 - centerX;
-                    const midZ = (a.z + b.z) * 0.5 - centerZ;
-
-                    if (nx * midX + nz * midZ >= 0) {
-                        indices.push(iTopA, iBotA, iBotB, iTopA, iBotB, iTopB);
-                    } else {
-                        indices.push(iTopA, iBotB, iBotA, iTopA, iTopB, iBotB);
-                    }
-                }
-
-                const botCenterIdx = vertCount++;
-                positions.push(centerX, bottomY, centerZ);
-                const botRingStart = vertCount;
-                for (let i = 0; i < pLen; i++) {
-                    positions.push(densePerim[i].x, bottomY, densePerim[i].z);
-                    vertCount++;
-                }
-                for (let i = 0; i < pLen; i++) {
-                    const cIdx = botRingStart + i;
-                    const nIdx = botRingStart + ((i + 1) % pLen);
-                    const ax = densePerim[i].x - centerX, az = densePerim[i].z - centerZ;
-                    const bx = densePerim[(i + 1) % pLen].x - centerX, bz = densePerim[(i + 1) % pLen].z - centerZ;
-                    const crossY = az * bx - ax * bz;
-                    if (crossY <= 0) indices.push(botCenterIdx, cIdx, nIdx);
-                    else indices.push(botCenterIdx, nIdx, cIdx);
-                }
-            }
-
-            const geo = new THREE.BufferGeometry();
-            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            geo.setIndex(indices);
-            geo.computeVertexNormals();
-            return geo;
-        }
-
-        // Razendsnelle 2D driehoek-rasterizer in een Float32Array hoogtekaart (vervangt duizenden trage 3D Raycasts in < 2ms!)
         function rasterizeTopMeshIntoHeightBuffer(geo, hBuf, bufW, bufH, halfW, mapW, mapMinZ, mapH, minYCutoff) {
             const pos = geo.attributes.position;
             const idx = geo.index;
@@ -1355,7 +1364,6 @@
                 const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
 
                 const y0 = pos.getY(i0), y1 = pos.getY(i1), y2 = pos.getY(i2);
-                // Sla bodem- en onderwand-driehoeken direct over!
                 if (y0 < minYCutoff && y1 < minYCutoff && y2 < minYCutoff) continue;
 
                 const x0 = ((pos.getX(i0) + halfW) / mapW) * (bufW - 1);
@@ -1366,7 +1374,7 @@
                 const z2 = ((pos.getZ(i2) - mapMinZ) / mapH) * (bufH - 1);
 
                 const denom = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
-                if (Math.abs(denom) < 1e-5) continue; // verticale zijwand overslaan
+                if (Math.abs(denom) < 1e-5) continue;
 
                 const minPx = Math.max(0, Math.floor(Math.min(x0, x1, x2)));
                 const maxPx = Math.min(bufW - 1, Math.ceil(Math.max(x0, x1, x2)));
@@ -1549,7 +1557,6 @@
                 return ty;
             };
 
-            // 2D Hoogtebuffer (384 x 384) die voor ELK punt op de kaart de exacte hoogste zichtbare 3D-driehoek bijhoudt in < 2ms!
             const hBufW = 384, hBufH = 384;
             const heightBuf = new Float32Array(hBufW * hBufH);
             for (let r = 0; r < hBufH; r++) {
@@ -1562,7 +1569,7 @@
             }
 
             // -----------------------------------------------------------------
-            // SLOT 1 (BASIS): VLAKKE ONDERPLAAT + GESLOTEN WIT/BASIS TERREINBLOK
+            // SLOT 1 (BASIS): VLAKKE ONDERPLAAT + 100% WATERDICHT TERREINBLOK
             // -----------------------------------------------------------------
             const backGeo = new THREE.ExtrudeGeometry(createOuterShape2D(plateSize, currentShape), { depth: plaqueTopY, bevelEnabled: false });
             backGeo.rotateX(-Math.PI / 2);
@@ -1571,7 +1578,7 @@
             backMesh.castShadow = true;
             printGroup.add(backMesh);
 
-            const terrainGeo = buildExactClippedTerrainAndWalls(m, currentShape, 118, 100, safeTerrainYAtXZ, plaqueTopY - 0.4);
+            const terrainGeo = buildWatertightManifoldTerrain(m, currentShape, 118, 100, safeTerrainYAtXZ, plaqueTopY - 0.4);
             const terrainMesh = new THREE.Mesh(terrainGeo, slot1BaseMat);
             terrainMesh.castShadow = true;
             terrainMesh.receiveShadow = true;
@@ -1691,7 +1698,7 @@
             });
 
             // -----------------------------------------------------------------
-            // SLOT 4 (ROUTE + TEKST): O(1) HOOGTEBUFFER LOOKUP (< 1ms I.P.V. RAYCAST!)
+            // SLOT 4 (ROUTE + TEKST)
             // -----------------------------------------------------------------
             function sampleMaxHeightBuf(x, z) {
                 const u = Math.min(1, Math.max(0, (x + m.halfW) / mapW)) * (hBufW - 1);
@@ -1789,9 +1796,10 @@
 
                     tGeo.translate(-w / 2, 0, 0);
                     tGeo.rotateX(-Math.PI / 2);
+                    tGeo.scale(fitScale, 1, fitScale);
+                    tGeo.translate(0, plaqueTopY - 0.08, zPos);
+
                     const tMesh = new THREE.Mesh(tGeo, slot4RouteMat);
-                    tMesh.scale.set(fitScale, 1, fitScale);
-                    tMesh.position.set(0, plaqueTopY - 0.08, zPos);
                     tMesh.castShadow = true;
                     printGroup.add(tMesh);
                 };
@@ -1808,7 +1816,6 @@
             }
         }
 
-        // Vloeiende rAF-throttling zodat live sliders soepel op 60fps schuiven zonder haperingen
         let rebuildQueued = false;
         function scheduleRebuild() {
             if (rebuildQueued) return;
@@ -1820,12 +1827,196 @@
         }
 
         // =====================================================================
-        // 8. LAAD ROUTE MET LIVE 0% -> 100% POPUP
+        // 8. BAMBU STUDIO 4-KLEUREN .3MF EXPORTER (MET VERTEX WELDING -> 0 OPEN EDGES!)
+        // =====================================================================
+        async function exportBambu4Color3MF() {
+            if (typeof JSZip === 'undefined') {
+                alert("JSZip bibliotheek kon niet worden geladen.");
+                return;
+            }
+            showLoader(15, 'Meshes groeperen per AMS-kleurslot (1 t/m 4)...');
+            await nextFrame();
+
+            // Groepeer alle meshes in printGroup in exact 4 AMS-emmers + las alle hoekpunten binnen elk sub-mesh op 0.001 mm
+            // (ExtrudeGeometry & TextGeometry laten standaard niet-geïndexeerde losse driehoeken achter; vertex-welding sluit ze 100% waterdicht!)
+            const slotDefs = [
+                { slot: 1, name: "AMS1_Plaquette_Stad", hex: "#" + slot1BaseMat.color.getHexString().toUpperCase() },
+                { slot: 2, name: "AMS2_Water",          hex: "#" + slot2WaterMat.color.getHexString().toUpperCase() },
+                { slot: 3, name: "AMS3_Natuur",         hex: "#" + slot3NatureMat.color.getHexString().toUpperCase() },
+                { slot: 4, name: "AMS4_Route_Tekst",    hex: "#" + slot4RouteMat.color.getHexString().toUpperCase() }
+            ];
+
+            // Draai naar Bambu printbed-coördinaten: X_bed = X + offset, Y_bed = -Z + offset (Noord = achterzijde bouwplaat!), Z_bed = Y (hoogte vanaf Z=0!)
+            const bedCenter = 128.0; // Midden van 256 x 256 mm Bambu Lab A1 bouwplaat!
+            const builtObjects = [];
+            printGroup.updateMatrixWorld(true);
+
+            for (let sIdx = 0; sIdx < slotDefs.length; sIdx++) {
+                const sd = slotDefs[sIdx];
+                showLoader(25 + sIdx * 15, `${sd.name} waterdicht lassen...`);
+                await nextFrame();
+
+                const vMap = new Map();
+                const verts = [];
+                const tris = [];
+                const tmpV = new THREE.Vector3();
+
+                const getWeldedIdx = (wx, wy, wz) => {
+                    // Transformeer van Three.js (X=Oost, Y=Hoogte, -Z=Noord) naar Bambu bed (X=Oost, Y=Noord, Z=Hoogte):
+                    // Let op dat (X, Y, Z) -> (X, -Z, Y) een rechtshandige rotatie is (+90° rond X-as), dus normaalrichtingen blijven behouden!
+                    const bx = wx + bedCenter;
+                    const by = -wz + bedCenter;
+                    const bz = Math.max(0, wy);
+
+                    const kx = Math.round(bx * 1000);
+                    const ky = Math.round(by * 1000);
+                    const kz = Math.round(bz * 1000);
+                    const key = `${kx}_${ky}_${kz}`;
+                    let idx = vMap.get(key);
+                    if (idx !== undefined) return idx;
+                    idx = verts.length;
+                    verts.push({ x: (kx / 1000).toFixed(4), y: (ky / 1000).toFixed(4), z: (kz / 1000).toFixed(4) });
+                    vMap.set(key, idx);
+                    return idx;
+                };
+
+                printGroup.children.forEach(mesh => {
+                    if (!mesh.isMesh || !mesh.material || mesh.material.userData.slot !== sd.slot) return;
+                    const geo = mesh.geometry;
+                    const pos = geo.attributes.position;
+                    const index = geo.index;
+                    const matWorld = mesh.matrixWorld;
+                    const triCount = index ? (index.count / 3) : (pos.count / 3);
+
+                    for (let t = 0; t < triCount; t++) {
+                        const a = index ? index.getX(t * 3)     : t * 3;
+                        const b = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+                        const c = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+
+                        tmpV.fromBufferAttribute(pos, a).applyMatrix4(matWorld);
+                        const ia = getWeldedIdx(tmpV.x, tmpV.y, tmpV.z);
+
+                        tmpV.fromBufferAttribute(pos, b).applyMatrix4(matWorld);
+                        const ib = getWeldedIdx(tmpV.x, tmpV.y, tmpV.z);
+
+                        tmpV.fromBufferAttribute(pos, c).applyMatrix4(matWorld);
+                        const ic = getWeldedIdx(tmpV.x, tmpV.y, tmpV.z);
+
+                        if (ia !== ib && ib !== ic && ic !== ia) {
+                            tris.push(ia, ib, ic);
+                        }
+                    }
+                });
+
+                if (tris.length > 0) {
+                    builtObjects.push({
+                        id: sd.slot,
+                        slot: sd.slot,
+                        name: sd.name,
+                        hex: sd.hex,
+                        verts,
+                        tris
+                    });
+                }
+            }
+
+            showLoader(85, 'Bambu Studio .3MF projectbestand inpakken...');
+            await nextFrame();
+
+            const parentId = 10;
+            let objectsXml = "";
+            let materialsXml = `<basematerials id="99">\n`;
+            builtObjects.forEach((obj, idx) => {
+                materialsXml += `      <base name="${obj.name}" displaycolor="${obj.hex}" />\n`;
+                obj.matIndex = idx;
+            });
+            materialsXml += `    </basematerials>\n`;
+
+            builtObjects.forEach(obj => {
+                const vLines = new Array(obj.verts.length);
+                for (let i = 0; i < obj.verts.length; i++) {
+                    const v = obj.verts[i];
+                    vLines[i] = `<vertex x="${v.x}" y="${v.y}" z="${v.z}"/>`;
+                }
+                const tLines = new Array(obj.tris.length / 3);
+                for (let i = 0, k = 0; i < obj.tris.length; i += 3, k++) {
+                    tLines[k] = `<triangle v1="${obj.tris[i]}" v2="${obj.tris[i + 1]}" v3="${obj.tris[i + 2]}"/>`;
+                }
+                objectsXml += `    <object id="${obj.id}" name="${obj.name}" type="model" pid="99" pindex="${obj.matIndex}">
+      <mesh>
+        <vertices>${vLines.join("")}</vertices>
+        <triangles>${tLines.join("")}</triangles>
+      </mesh>
+    </object>\n`;
+            });
+
+            const compXml = builtObjects.map(obj => `        <component objectid="${obj.id}"/>`).join("\n");
+            objectsXml += `    <object id="${parentId}" name="Strava_3D_Plaquette" type="model">
+      <components>
+${compXml}
+      </components>
+    </object>`;
+
+            const modelXml = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">
+  <resources>
+    ${materialsXml}
+${objectsXml}
+  </resources>
+  <build>
+    <item objectid="${parentId}"/>
+  </build>
+</model>`;
+
+            // Bambu Studio `model_settings.config` wijst elk onderdeel direct toe aan extruder 1, 2, 3 en 4 van je AMS Lite!
+            const partsConfigXml = builtObjects.map(obj => `    <part id="${obj.id}" subtype="normal_part">
+      <metadata key="name" value="${obj.name}"/>
+      <metadata key="extruder" value="${obj.slot}"/>
+    </part>`).join("\n");
+
+            const modelSettingsXml = `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <object id="${parentId}">
+    <metadata key="name" value="Strava_3D_Plaquette"/>
+    <metadata key="extruder" value="1"/>
+${partsConfigXml}
+  </object>
+</config>`;
+
+            const contentTypesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
+  <Default Extension="config" ContentType="text/xml"/>
+</Types>`;
+
+            const relsXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+</Relationships>`;
+
+            const zip = new JSZip();
+            zip.file("[Content_Types].xml", contentTypesXml);
+            zip.folder("_rels").file(".rels", relsXml);
+            zip.folder("3D").file("3dmodel.model", modelXml);
+            zip.folder("Metadata").file("model_settings.config", modelSettingsXml);
+
+            const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `plaque-${currentShape}-4kleuren-v3.0.3mf`;
+            link.click();
+
+            await finishLoader();
+        }
+
+        // =====================================================================
+        // 9. LAAD ROUTE MET LIVE 0% -> 100% POPUP
         // =====================================================================
         async function processNewRoute(nameStr, pts, firstTime = null, lastTime = null, isNewFile = true) {
             try {
                 showLoader(8, 'GPX-coördinaten & statistieken verwerken...');
-                setStatus("v2.9: Laden...", "loading");
+                setStatus("v3.0: Laden...", "loading");
                 await nextFrame();
 
                 currentPoints = pts;
@@ -1840,12 +2031,10 @@
                 updateMinimap();
 
                 showLoader(18, '3D satelliet-hoogtekaart (DEM) downloaden...');
-                const demPromise = fetchRealTerrariumDEM(bounds, 104, 104, (frac) => {
+                const dem = await fetchRealTerrariumDEM(bounds, 104, 104, (frac) => {
                     const pct = 18 + Math.round(frac * 24);
                     if (pct > currentProgress) showLoader(pct, '3D satelliet-hoogtekaart (DEM) downloaden...');
                 });
-
-                const dem = await demPromise;
                 demGrid = dem;
 
                 showLoader(46, 'OpenStreetMap kanalen, bossen & stadszones ophalen...');
@@ -1857,11 +2046,11 @@
                 updateMinimap();
                 await nextFrame();
 
-                showLoader(92, '3D plaquette & route genereren...');
+                showLoader(92, 'Waterdichte 3D plaquette genereren...');
                 await nextFrame();
                 rebuildModel();
 
-                setStatus(`v2.9 Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
+                setStatus(`v3.0 Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
                 await finishLoader();
             } catch (err) {
                 console.error(err);
@@ -1925,7 +2114,7 @@
         });
 
         // =====================================================================
-        // 9. UI EVENTS & STL EXPORT
+        // 10. UI EVENTS & EXPORTS (.3MF + .STL)
         // =====================================================================
         document.querySelectorAll('.shape-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -1981,13 +2170,15 @@
             document.getElementById(id).addEventListener('input', scheduleRebuild);
         });
 
+        document.getElementById('export3mfBtn').addEventListener('click', exportBambu4Color3MF);
+
         document.getElementById('exportBtn').addEventListener('click', async () => {
-            showLoader(25, '3D-model voorbereiden voor Bambu Studio (.STL)...');
+            showLoader(25, 'Waterdicht .STL-bestand genereren...');
             await nextFrame();
             const exporter = new STLExporter();
             printGroup.rotation.x = Math.PI / 2;
             printGroup.updateMatrixWorld();
-            showLoader(70, 'STL-bestand genereren...');
+            showLoader(70, 'STL opslaan...');
             await nextFrame();
             const result = exporter.parse(printGroup);
             printGroup.rotation.x = 0;
@@ -1996,7 +2187,7 @@
             const blob = new Blob([result], { type: 'text/plain' });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
-            link.download = `plaque-${currentShape}-v2.9.stl`;
+            link.download = `plaque-${currentShape}-v3.0.stl`;
             link.click();
             await finishLoader();
         });
