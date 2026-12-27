@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Route Plaque Studio v3.1 (Bambu 4-Kleuren .3MF)</title>
+    <title>3D Route Plaque Studio v3.2 (Bambu 4-Kleuren .3MF)</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -229,9 +229,9 @@
         <div>
             <div class="title-row">
                 <h1>3D Route Plaque Studio</h1>
-                <span class="version-pill">v3.1</span>
+                <span class="version-pill">v3.2</span>
             </div>
-            <p class="sub">Volle route-dikte · 0 Non-Manifold & 0 Reversed Faces in Bambu Studio</p>
+            <p class="sub">Volle route-dikte · Geheelde 4-kleuren .3MF & .STL voor Bambu Studio</p>
         </div>
 
         <div class="control-group">
@@ -337,14 +337,14 @@
         </div>
 
         <div class="btn-group">
-            <button class="btn btn-primary" id="export3mfBtn">Download Foutvrije 4-Kleuren .3MF</button>
+            <button class="btn btn-primary" id="export3mfBtn">Download 4-Kleuren .3MF (v3.2)</button>
             <button class="btn btn-secondary" id="exportBtn" title="Enkelkleur STL">.STL</button>
         </div>
     </div>
 
     <div id="viewer">
         <div id="compassBox">
-            <span class="version-pill">Build v3.1</span>
+            <span class="version-pill">Build v3.2</span>
             <span>⬆ <strong>NOORD</strong> bovenaan · <strong>Bambu .3MF 4-Kleuren</strong></span>
             <button id="topViewBtn">Recht van boven</button>
         </div>
@@ -354,7 +354,6 @@
     <script type="module">
         import * as THREE from 'three';
         import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-        import { STLExporter } from 'three/addons/exporters/STLExporter.js';
         import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 
         // =====================================================================
@@ -808,13 +807,8 @@
         }
 
         // =====================================================================
-        // 5. EXACTE MANIFOLD GEOMETRIE-BOUWERS (0 REVERSED FACES, 0 NON-MANIFOLD!)
+        // 5. EXACTE MANIFOLD GEOMETRIE-BOUWERS
         // =====================================================================
-        // In Three.js rechtshandig stelsel (+X rechts, +Y omhoog, +Z naar kijker):
-        // Een driehoek (A, B, C) in het XZ-vlak heeft een omhoog wijzende normaal (+Y)
-        // als en slechts als: (B.z - A.z)*(C.x - A.x) - (B.x - A.x)*(C.z - A.z) > 0.
-        // In het 2D XY-vlak van THREE.ShapeUtils (met x2d = x, y2d = -z) komt dat overeen met tegen-de-klok-in (CCW, isClockWise === false).
-
         function signedPolygonArea2D(poly) {
             let area = 0;
             for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -851,7 +845,6 @@
             }
             if (clean.length < 3) return [];
 
-            // Verwijder haarspeld-spikes en collineaire dubbele punten
             const noSpikes = [];
             for (let i = 0; i < clean.length; i++) {
                 const prev = clean[(i + clean.length - 1) % clean.length];
@@ -867,13 +860,12 @@
             }
             if (noSpikes.length < 3) return [];
 
-            // Controleer op dubbele vertices elders in de ring ("achtje" / pinch point -> veroorzaakt non-manifold edges!)
             const n = noSpikes.length;
             for (let i = 0; i < n; i++) {
                 for (let j = i + 2; j < n; j++) {
                     if (i === 0 && j === n - 1) continue;
                     if (Math.hypot(noSpikes[i].x - noSpikes[j].x, noSpikes[i].z - noSpikes[j].z) < minEdge * 0.6) {
-                        return []; // Pinch-polygon overslaan zodat er nooit non-manifold randen ontstaan!
+                        return [];
                     }
                 }
             }
@@ -908,10 +900,7 @@
             return out;
         }
 
-        // EIGEN 100% WATERDICHTE (MANIFOLD) PRISMA-BUILDER VOOR ELK GESLOTEN 2D-VLAK (MET OPTIONELE GATEN ZOALS BIJ LETTERS O, A, R, B, P, D, 0, 4, 6, 8, 9!)
-        // Elke driehoek deelt exact zijn georiënteerde half-edges met zijwand en bodem -> 0 open edges, 0 non-manifold edges, 0 reversed faces!
         function buildManifoldExtrudedPolygon(outerRingXZ, holeRingsXZ, getTopYFn, bottomY) {
-            // Zet ringen om naar 2D Vector2 (x2d = x, y2d = -z) met strikte Earcut-winding: outer = CCW, holes = CW
             let outer2D = outerRingXZ.map(p => new THREE.Vector2(p.x, -p.z));
             if (THREE.ShapeUtils.isClockWise(outer2D)) outer2D.reverse();
             if (outer2D.length < 3) return null;
@@ -927,7 +916,6 @@
             const faces = THREE.ShapeUtils.triangulateShape(outer2D, holes2D);
             if (!faces || faces.length === 0) return null;
 
-            // Verzamel alle 2D punten in exact dezelfde volgorde als triangulateShape ze indexeert: [outer..., hole0..., hole1...]
             const all2D = outer2D.slice();
             const ringsIndices = [];
             const makeIdxRing = (start, len) => {
@@ -943,7 +931,6 @@
             });
 
             const N = all2D.length;
-            // Bouw 2*N unieke hoekpunten: 0..N-1 = Bovenkant, N..2N-1 = Onderkant
             const positions = new Float32Array(N * 2 * 3);
             for (let i = 0; i < N; i++) {
                 const x = all2D[i].x;
@@ -960,19 +947,15 @@
             }
 
             const indices = [];
-            // 1. Bovenvlak (+Y normaal): in (x, y2d=-z) geeft CCW driehoek (a, b, c) in 3D (x, topY, z) een +Y normaal!
-            //    We verifiëren voor de eerste driehoek de 3D-oriëntatie en leggen zowel top als bottom exact gespiegeld vast:
             for (let f = 0; f < faces.length; f++) {
                 const a = faces[f][0], b = faces[f][1], c = faces[f][2];
                 if (a === b || b === c || c === a) continue;
-                // In (x2d=x, y2d=-z): cross2D = (bx-ax)*(cy2d-ay2d) - (by2d-ay2d)*(cx-ax) = -(bx-ax)*(cz-az) + (bz-az)*(cx-ax)
-                // Dat is exact gelijk aan de +Y component van (B3D - A3D) x (C3D - A3D)! Dus als cross2D > 0 wijst (a, b, c) altijd naar +Y!
                 const cross2D = (all2D[b].x - all2D[a].x) * (all2D[c].y - all2D[a].y) -
                                 (all2D[b].y - all2D[a].y) * (all2D[c].x - all2D[a].x);
                 if (Math.abs(cross2D) < 1e-10) continue;
                 if (cross2D > 0) {
-                    indices.push(a, b, c);               // Top (+Y)
-                    indices.push(N + a, N + c, N + b);   // Bottom (-Y)
+                    indices.push(a, b, c);
+                    indices.push(N + a, N + c, N + b);
                 } else {
                     indices.push(a, c, b);
                     indices.push(N + a, N + b, N + c);
@@ -981,10 +964,6 @@
 
             if (indices.length === 0) return null;
 
-            // 2. Zijwanden: elke rand (u -> v) van de CCW buitenring (en CW binnenringen) heeft in het bovenvlak de gerichte half-edge (u -> v).
-            //    Om 100% manifold (0 open edges, 0 reversed faces!) te sluiten, moet de zijwand-quad de tegenovergestelde boven-edge (v -> u)
-            //    én tegenovergestelde onder-edge (N+u -> N+v) hebben -> driehoeken (u, N+u, N+v) en (u, N+v, v)!
-            //    Controle: top heeft (u -> v), wand heeft (v -> u) in (u, N+v, v). Bottom heeft (N+v -> N+u), wand heeft (N+u -> N+v) in (u, N+u, N+v)!
             ringsIndices.forEach(ring => {
                 const rLen = ring.length;
                 for (let i = 0; i < rLen; i++) {
@@ -1123,10 +1102,7 @@
             return segments;
         }
 
-        // GECORRIGEERDE 100% WATERDICHTE LINT-BUILDER MET BUITENWAARTSE NORMALEN (+Y BOVENKANT!)
-        // In v3.0 wees de bovenkant naar -Y (binnenstebuiten!), waardoor Three.js hem verborg (superdun lijntje) en Bambu Studio "reversed faces" meldde!
         function buildCustomYRibbon(rawPts, widthMM, getTopY, getBotY) {
-            // Verwijder opeenvolgende duplicaat-punten zodat geen 0-lengte driehoeken ontstaan
             const pts = [rawPts[0]];
             for (let i = 1; i < rawPts.length; i++) {
                 const prev = pts[pts.length - 1];
@@ -1151,9 +1127,6 @@
                 if (l1 > 1e-6) { d1x /= l1; d1z /= l1; } else { d1x = d2x / (l2 || 1); d1z = d2z / (l2 || 1); }
                 if (l2 > 1e-6) { d2x /= l2; d2z /= l2; } else { d2x = d1x; d2z = d1z; }
 
-                // Als men langs D = (dx, 0, dz) kijkt met +Y omhoog:
-                // Rechts = D x Up = (dx, 0, dz) x (0, 1, 0) = (-dz, 0, dx)!
-                // Links  = Up x D = (dz, 0, -dx)!
                 const r1x = -d1z, r1z = d1x;
                 const r2x = -d2z, r2z = d2x;
                 let mx = r1x + r2x, mz = r1z + r2z;
@@ -1171,34 +1144,23 @@
                 const botY = getBotY(curr, i);
                 const topY = Math.max(botY + 0.2, getTopY(curr, i));
 
-                // 0: Bot-Right (+r), 1: Top-Right (+r), 2: Top-Left (-r), 3: Bot-Left (-r)
                 positions.push(
-                    curr.x + rx, botY, curr.z + rz, // 0: Bot-Right
-                    curr.x + rx, topY, curr.z + rz, // 1: Top-Right
-                    curr.x - rx, topY, curr.z - rz, // 2: Top-Left
-                    curr.x - rx, botY, curr.z - rz  // 3: Bot-Left
+                    curr.x + rx, botY, curr.z + rz,
+                    curr.x + rx, topY, curr.z + rz,
+                    curr.x - rx, topY, curr.z - rz,
+                    curr.x - rx, botY, curr.z - rz
                 );
             }
 
-            // Bewijs van +Y normaal voor Bovenkant (a+1 = TopR_a, b+1 = TopR_b, b+2 = TopL_b):
-            // (b+1 - a+1) = Forward = (dx, 0, dz)
-            // (b+2 - a+1) = Forward + Left = (dx + dz, 0, dz - dx)
-            // Forward x (Forward + Left) = Forward x Left = (dx,0,dz) x (dz,0,-dx) = (0, dx^2 + dz^2, 0) = +Y (ALTIJD OMHOOG & ZICHTBAAR!)
             for (let i = 0; i < pts.length - 1; i++) {
                 const a = i * 4, b = (i + 1) * 4;
                 indices.push(
-                    // Rechterwand (+R normaal):
                     a,     b,     b + 1,    a,     b + 1, a + 1,
-                    // Bovenkant (+Y normaal -> volle oranje lijnbreedte zichtbaar!):
                     a + 1, b + 1, b + 2,    a + 1, b + 2, a + 2,
-                    // Linkerwand (-R normaal):
                     a + 2, b + 2, b + 3,    a + 2, b + 3, a + 3,
-                    // Onderkant (-Y normaal):
                     a + 3, b + 3, b,        a + 3, b,     a
                 );
             }
-
-            // Startkap (-Forward normaal) & Eindkap (+Forward normaal), exact sluitend op de half-edges hierboven:
             indices.push(0, 1, 2, 0, 2, 3);
             const last = (pts.length - 1) * 4;
             indices.push(last, last + 2, last + 1, last, last + 3, last + 2);
@@ -1317,7 +1279,6 @@
             const topXZ = [];
             const vertMap = new Map();
             const getWeldedTopVert = (x, z) => {
-                // Snap op 0.01 mm zodat net-afgesneden randhoekpunten niet tot 2 bijna-identieke sliver-punten leiden!
                 const kx = Math.round(x * 100);
                 const kz = Math.round(z * 100);
                 const key = `${kx}_${kz}`;
@@ -1421,12 +1382,8 @@
                 const v = boundaryEdges[i][1];
                 const bu = getBotVert(u);
                 const bv = getBotVert(v);
-                // Top gebruikte (u -> v). Zijwand sluit op top met (v -> u) en wijst naar BUITEN:
-                // Controle: v - u loopt CCW langs buitenrand (bijv. Zuidrand van links naar rechts: +X).
-                // (u - v) = (-1, 0, 0), (bu - v) = (-1, -H, 0) -> (-1,0,0) x (-1,-H,0) = (0, 0, +H) = +Z (NAAR BUITEN!)
                 indices.push(v, u, bu);
                 indices.push(v, bu, bv);
-                // Zijwand gebruikte onderaan (bu -> bv). Bodem gebruikt (bv -> bu -> centerBotIdx) met normaal naar -Y!
                 indices.push(bv, bu, centerBotIdx);
             }
 
@@ -1466,7 +1423,6 @@
             return pts;
         }
 
-        // Bouw elke 3D-letter als losse 100% waterdichte manifold prisma's (voorkomt de open edges van Three.js TextGeometry!)
         function addManifold3DTextLine(str, fontSize, zPos, bottomY, topY, maxAllowedW, mat) {
             const clean = (str || "").trim();
             if (!clean || !loadedFont) return;
@@ -1474,7 +1430,6 @@
             const shapes = loadedFont.generateShapes(clean, fontSize);
             if (!shapes || shapes.length === 0) return;
 
-            // Bereken totale tekstbreedte om exact te centreren en indien nodig terug te schalen
             let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
             const extractedShapes = [];
 
@@ -1493,7 +1448,6 @@
 
             if (!isFinite(minX) || extractedShapes.length === 0) return;
             const w = maxX - minX;
-            const h = maxY - minY;
             const fitScale = w > maxAllowedW ? (maxAllowedW / w) : 1.0;
             const cx = (minX + maxX) * 0.5;
             const cy = (minY + maxY) * 0.5;
@@ -1502,7 +1456,7 @@
                 const arr = [];
                 for (let i = 0; i < pts2d.length; i++) {
                     const px = (pts2d[i].x - cx) * fitScale;
-                    const pz = zPos - (pts2d[i].y - cy) * fitScale; // +Y van letter wijst naar Noord (-Z)!
+                    const pz = zPos - (pts2d[i].y - cy) * fitScale;
                     if (arr.length === 0 || Math.hypot(px - arr[arr.length - 1].x, pz - arr[arr.length - 1].z) > 0.04) {
                         arr.push({ x: px, z: pz });
                     }
@@ -1741,9 +1695,7 @@
                 }
             }
 
-            // -----------------------------------------------------------------
-            // SLOT 1 (BASIS): 100% MANIFOLD ONDERPLAAT + 100% MANIFOLD TERREINBLOK
-            // -----------------------------------------------------------------
+            // SLOT 1 (BASIS)
             const outerPlatePoly = getOuterPolygonXZ(plateSize, currentShape);
             const backGeo = buildManifoldExtrudedPolygon(outerPlatePoly, [], () => plaqueTopY, 0);
             if (backGeo) {
@@ -1759,7 +1711,6 @@
             terrainMesh.receiveShadow = true;
             printGroup.add(terrainMesh);
 
-            // 100% MANIFOLD VECTOR-POLYGONEN VOOR BOS EN STAD
             function addDrapedCleanVectorPolygons(items, mat, extraHeightMM, minAreaThresholdMM2) {
                 items.forEach(item => {
                     const rawXZ = simplifyXZPath(item.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.45);
@@ -1795,9 +1746,7 @@
                 addDrapedCleanVectorPolygons(currentEnv.cityPolys, slot1BaseMat, 0.45, minAreaMM2 * 2.2);
             }
 
-            // -----------------------------------------------------------------
-            // SLOT 2 (WATER): 100% MANIFOLD VECTOR-VIJVERS + KANALEN
-            // -----------------------------------------------------------------
+            // SLOT 2 (WATER)
             activeWaterPolys.forEach(wp => {
                 if (!wp.poly || wp.poly.length < 3) return;
                 const geo = buildManifoldExtrudedPolygon(
@@ -1842,9 +1791,7 @@
                 }
             });
 
-            // -----------------------------------------------------------------
-            // SLOT 4 (ROUTE + TEKST): VOLLE BREEDTE ZICHTBAAR + 100% MANIFOLD LETTERS!
-            // -----------------------------------------------------------------
+            // SLOT 4 (ROUTE + TEKST)
             function sampleMaxHeightBuf(x, z) {
                 const u = Math.min(1, Math.max(0, (x + m.halfW) / mapW)) * (hBufW - 1);
                 const v = Math.min(1, Math.max(0, (z - m.mapMinZ) / mapH)) * (hBufH - 1);
@@ -1955,18 +1902,203 @@
         }
 
         // =====================================================================
-        // 8. BAMBU STUDIO MULTI-PART .3MF EXPORTER (ELK VOLUME EEN EIGEN MANIFOLD PART -> 0 NON-MANIFOLD EDGES!)
+        // 8. BAMBU STUDIO MULTI-PART .3MF & .STL EXPORTER MET MANIFOLD MESH-HEALER
         // =====================================================================
-        // Waarom v3.0 "6609 non-manifold edges" gaf:
-        // v3.0 gooide honderden overlappende volumes (grondplaat + terrein + stadsblokken) in één gezamenlijke `<mesh>` tag.
-        // In 3MF MOET elk afzonderlijk gesloten volume zijn eigen `<object id="...">` zijn, waarna één hoofd-assembly
-        // (`Strava_3D_Plaquette`) ze via `<components>` bundelt en `model_settings.config` elk onderdeel zijn AMS-extruder (1..4) geeft!
+        function extractAndHealSingleVolume(mesh, bedCenter) {
+            const geo = mesh.geometry;
+            const pos = geo.attributes.position;
+            const index = geo.index;
+            if (!pos || pos.count < 3) return null;
+
+            const matWorld = mesh.matrixWorld;
+            const tmpV = new THREE.Vector3();
+
+            const SNAP = 500;
+            const vMap = new Map();
+            const verts = [];
+
+            const addOrGetVert = (bx, by, bz) => {
+                const kx = Math.round(bx * SNAP);
+                const ky = Math.round(by * SNAP);
+                const kz = Math.round(bz * SNAP);
+                const key = `${kx}_${ky}_${kz}`;
+                let idx = vMap.get(key);
+                if (idx !== undefined) return idx;
+                idx = verts.length;
+                verts.push({ x: kx / SNAP, y: ky / SNAP, z: kz / SNAP });
+                vMap.set(key, idx);
+                return idx;
+            };
+
+            const rawTriCount = index ? (index.count / 3) : (pos.count / 3);
+            let tris = [];
+
+            for (let t = 0; t < rawTriCount; t++) {
+                const a = index ? index.getX(t * 3)     : t * 3;
+                const b = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+                const c = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+
+                tmpV.fromBufferAttribute(pos, a).applyMatrix4(matWorld);
+                const ia = addOrGetVert(tmpV.x + bedCenter, -tmpV.z + bedCenter, Math.max(0, tmpV.y));
+
+                tmpV.fromBufferAttribute(pos, b).applyMatrix4(matWorld);
+                const ib = addOrGetVert(tmpV.x + bedCenter, -tmpV.z + bedCenter, Math.max(0, tmpV.y));
+
+                tmpV.fromBufferAttribute(pos, c).applyMatrix4(matWorld);
+                const ic = addOrGetVert(tmpV.x + bedCenter, -tmpV.z + bedCenter, Math.max(0, tmpV.y));
+
+                if (ia !== ib && ib !== ic && ic !== ia) {
+                    tris.push(ia, ib, ic);
+                }
+            }
+
+            if (tris.length < 12) return null;
+
+            const computeEdgeCounts = (triList) => {
+                const edgeCount = new Map();
+                for (let i = 0; i < triList.length; i += 3) {
+                    const a = triList[i], b = triList[i + 1], c = triList[i + 2];
+                    const e1 = `${a}_${b}`, e2 = `${b}_${c}`, e3 = `${c}_${a}`;
+                    edgeCount.set(e1, (edgeCount.get(e1) || 0) + 1);
+                    edgeCount.set(e2, (edgeCount.get(e2) || 0) + 1);
+                    edgeCount.set(e3, (edgeCount.get(e3) || 0) + 1);
+                }
+                return edgeCount;
+            };
+
+            // T-junction splitter
+            for (let pass = 0; pass < 3; pass++) {
+                const edgeCount = computeEdgeCounts(tris);
+                const boundaryVertSet = new Set();
+                for (let i = 0; i < tris.length; i += 3) {
+                    const tri = [tris[i], tris[i + 1], tris[i + 2]];
+                    for (let e = 0; e < 3; e++) {
+                        const u = tri[e], v = tri[(e + 1) % 3];
+                        if ((edgeCount.get(`${u}_${v}`) || 0) > (edgeCount.get(`${v}_${u}`) || 0)) {
+                            boundaryVertSet.add(u);
+                            boundaryVertSet.add(v);
+                        }
+                    }
+                }
+                if (boundaryVertSet.size === 0) break;
+
+                const bVerts = Array.from(boundaryVertSet);
+                let splitsDone = 0;
+                const nextTris = [];
+
+                for (let i = 0; i < tris.length; i += 3) {
+                    const i0 = tris[i], i1 = tris[i + 1], i2 = tris[i + 2];
+                    const edges = [[i0, i1, i2], [i1, i2, i0], [i2, i0, i1]];
+                    let wasSplit = false;
+
+                    for (let e = 0; e < 3; e++) {
+                        const u = edges[e][0], v = edges[e][1], opp = edges[e][2];
+                        if ((edgeCount.get(`${u}_${v}`) || 0) <= (edgeCount.get(`${v}_${u}`) || 0)) continue;
+
+                        const pu = verts[u], pv = verts[v];
+                        const dx = pv.x - pu.x, dy = pv.y - pu.y, dz = pv.z - pu.z;
+                        const lenSq = dx * dx + dy * dy + dz * dz;
+                        if (lenSq < 1e-8) continue;
+
+                        let bestW = -1, bestT = 1.0;
+                        for (let k = 0; k < bVerts.length; k++) {
+                            const w = bVerts[k];
+                            if (w === u || w === v || w === opp) continue;
+                            const pw = verts[w];
+                            if (pw.x < Math.min(pu.x, pv.x) - 0.01 || pw.x > Math.max(pu.x, pv.x) + 0.01) continue;
+                            if (pw.y < Math.min(pu.y, pv.y) - 0.01 || pw.y > Math.max(pu.y, pv.y) + 0.01) continue;
+                            if (pw.z < Math.min(pu.z, pv.z) - 0.01 || pw.z > Math.max(pu.z, pv.z) + 0.01) continue;
+
+                            const t = ((pw.x - pu.x) * dx + (pw.y - pu.y) * dy + (pw.z - pu.z) * dz) / lenSq;
+                            if (t <= 0.001 || t >= 0.999) continue;
+
+                            const projX = pu.x + t * dx - pw.x;
+                            const projY = pu.y + t * dy - pw.y;
+                            const projZ = pu.z + t * dz - pw.z;
+                            const distSq = projX * projX + projY * projY + projZ * projZ;
+                            if (distSq < 0.00015 && t < bestT) {
+                                bestT = t;
+                                bestW = w;
+                            }
+                        }
+
+                        if (bestW !== -1) {
+                            nextTris.push(u, bestW, opp);
+                            nextTris.push(bestW, v, opp);
+                            wasSplit = true;
+                            splitsDone++;
+                            break;
+                        }
+                    }
+
+                    if (!wasSplit) {
+                        nextTris.push(i0, i1, i2);
+                    }
+                }
+
+                tris = nextTris;
+                if (splitsDone === 0) break;
+            }
+
+            // Hole-closer voor resterende open rand-lussen
+            {
+                const edgeCount = computeEdgeCounts(tris);
+                const adj = new Map();
+                for (let i = 0; i < tris.length; i += 3) {
+                    const tri = [tris[i], tris[i + 1], tris[i + 2]];
+                    for (let e = 0; e < 3; e++) {
+                        const u = tri[e], v = tri[(e + 1) % 3];
+                        const diff = (edgeCount.get(`${u}_${v}`) || 0) - (edgeCount.get(`${v}_${u}`) || 0);
+                        if (diff > 0) {
+                            if (!adj.has(v)) adj.set(v, []);
+                            for (let c = 0; c < diff; c++) adj.get(v).push(u);
+                        }
+                    }
+                }
+
+                for (const [startNode, targets] of adj.entries()) {
+                    while (targets.length > 0) {
+                        const loop = [startNode];
+                        let curr = targets.pop();
+                        let guard = 0;
+                        while (curr !== undefined && curr !== startNode && guard++ < 4000) {
+                            loop.push(curr);
+                            const nextList = adj.get(curr);
+                            if (!nextList || nextList.length === 0) break;
+                            curr = nextList.pop();
+                        }
+                        if (curr === startNode && loop.length >= 3) {
+                            if (loop.length === 3) {
+                                tris.push(loop[0], loop[1], loop[2]);
+                            } else {
+                                let cx = 0, cy = 0, cz = 0;
+                                for (let k = 0; k < loop.length; k++) {
+                                    const pv = verts[loop[k]];
+                                    cx += pv.x; cy += pv.y; cz += pv.z;
+                                }
+                                cx /= loop.length; cy /= loop.length; cz /= loop.length;
+                                const cIdx = verts.length;
+                                verts.push({ x: cx, y: cy, z: cz });
+                                for (let k = 0; k < loop.length; k++) {
+                                    const a = loop[k];
+                                    const b = loop[(k + 1) % loop.length];
+                                    if (a !== b) tris.push(a, b, cIdx);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return { verts, tris };
+        }
+
         async function exportBambu4Color3MF() {
             if (typeof JSZip === 'undefined') {
                 alert("JSZip bibliotheek kon niet worden geladen.");
                 return;
             }
-            showLoader(15, 'Individuele waterdichte onderdelen voorbereiden...');
+            showLoader(12, 'Onderdelen waterdicht maken (Manifold Healer)...');
             await nextFrame();
 
             const slotDefs = [
@@ -1984,61 +2116,44 @@
             const totalMeshes = printGroup.children.length;
 
             for (let mIdx = 0; mIdx < totalMeshes; mIdx++) {
-                if (mIdx % 60 === 0) {
-                    showLoader(15 + Math.round((mIdx / Math.max(1, totalMeshes)) * 65), `Onderdeel ${mIdx + 1} van ${totalMeshes} controleren...`);
+                if (mIdx % 35 === 0) {
+                    showLoader(12 + Math.round((mIdx / Math.max(1, totalMeshes)) * 70), `Onderdeel ${mIdx + 1} van ${totalMeshes} waterdicht sluiten...`);
                     await nextFrame();
                 }
 
                 const mesh = printGroup.children[mIdx];
                 if (!mesh.isMesh || !mesh.material || !mesh.material.userData.slot) continue;
 
+                const healed = extractAndHealSingleVolume(mesh, bedCenter);
+                if (!healed || healed.tris.length < 12) continue;
+
                 const slot = mesh.material.userData.slot;
                 const matIndex = slot - 1;
-                const geo = mesh.geometry;
-                const pos = geo.attributes.position;
-                const index = geo.index;
-                if (!pos || !index || index.count < 12) continue; // minimaal een gesloten tetraëder (4 driehoeken)
 
-                // Behoud de EXACTE topologische vertex-tabel van onze manifold-builders (GEEN blinde coordinate-snap die naburige wanden samenknijpt tot non-manifold randen!)
-                const matWorld = mesh.matrixWorld;
-                const tmpV = new THREE.Vector3();
-                const vLines = new Array(pos.count);
-
-                for (let i = 0; i < pos.count; i++) {
-                    tmpV.fromBufferAttribute(pos, i).applyMatrix4(matWorld);
-                    // Rechtshandige rotatie (+90° rond X): (X, Y, Z)_three -> (X + 128, -Z + 128, Y)_bambu
-                    // Determinant = +1, dus ALLE buitenwaartse normalen blijven 100% naar buiten wijzen (0 reversed faces!)
-                    const bx = (tmpV.x + bedCenter).toFixed(4);
-                    const by = (-tmpV.z + bedCenter).toFixed(4);
-                    const bz = Math.max(0, tmpV.y).toFixed(4);
-                    vLines[i] = `<vertex x="${bx}" y="${by}" z="${bz}"/>`;
+                const vLines = new Array(healed.verts.length);
+                for (let i = 0; i < healed.verts.length; i++) {
+                    const v = healed.verts[i];
+                    vLines[i] = `<vertex x="${v.x.toFixed(4)}" y="${v.y.toFixed(4)}" z="${v.z.toFixed(4)}"/>`;
                 }
 
-                const triCount = index.count / 3;
-                const tLines = [];
+                const triCount = healed.tris.length / 3;
+                const tLines = new Array(triCount);
                 for (let t = 0; t < triCount; t++) {
-                    const ia = index.getX(t * 3);
-                    const ib = index.getX(t * 3 + 1);
-                    const ic = index.getX(t * 3 + 2);
-                    if (ia !== ib && ib !== ic && ic !== ia) {
-                        tLines.push(`<triangle v1="${ia}" v2="${ib}" v3="${ic}"/>`);
-                    }
+                    tLines[t] = `<triangle v1="${healed.tris[t * 3]}" v2="${healed.tris[t * 3 + 1]}" v3="${healed.tris[t * 3 + 2]}"/>`;
                 }
 
-                if (tLines.length >= 4) {
-                    const objId = nextObjId++;
-                    partObjects.push({
-                        id: objId,
-                        slot,
-                        matIndex,
-                        partName: `${slotDefs[matIndex].name}_${objId}`,
-                        vXml: vLines.join(""),
-                        tXml: tLines.join("")
-                    });
-                }
+                const objId = nextObjId++;
+                partObjects.push({
+                    id: objId,
+                    slot,
+                    matIndex,
+                    partName: `${slotDefs[matIndex].name}_${objId}`,
+                    vXml: vLines.join(""),
+                    tXml: tLines.join("")
+                });
             }
 
-            showLoader(85, 'Bambu Studio .3MF projectbestand inpakken...');
+            showLoader(86, 'Bambu Studio .3MF projectbestand inpakken...');
             await nextFrame();
 
             const parentId = nextObjId + 10;
@@ -2110,9 +2225,69 @@ ${partsConfigXml}
             const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
-            link.download = `plaque-${currentShape}-4kleuren-v3.1.3mf`;
+            link.download = `plaque-${currentShape}-4kleuren-v3.2.3mf`;
             link.click();
 
+            await finishLoader();
+        }
+
+        async function exportHealedBinarySTL() {
+            showLoader(15, 'Waterdicht binair .STL-bestand genereren...');
+            await nextFrame();
+
+            printGroup.updateMatrixWorld(true);
+            const allHealed = [];
+            let totalTris = 0;
+            const totalMeshes = printGroup.children.length;
+
+            for (let mIdx = 0; mIdx < totalMeshes; mIdx++) {
+                if (mIdx % 40 === 0) {
+                    showLoader(15 + Math.round((mIdx / Math.max(1, totalMeshes)) * 65), `Onderdeel ${mIdx + 1} van ${totalMeshes} sluiten...`);
+                    await nextFrame();
+                }
+                const mesh = printGroup.children[mIdx];
+                if (!mesh.isMesh) continue;
+                const healed = extractAndHealSingleVolume(mesh, 0);
+                if (healed && healed.tris.length >= 12) {
+                    allHealed.push(healed);
+                    totalTris += healed.tris.length / 3;
+                }
+            }
+
+            showLoader(85, 'Binaire STL schrijven...');
+            await nextFrame();
+
+            const buf = new ArrayBuffer(84 + totalTris * 50);
+            const view = new DataView(buf);
+            view.setUint32(80, totalTris, true);
+
+            let offset = 84;
+            for (let h = 0; h < allHealed.length; h++) {
+                const { verts, tris } = allHealed[h];
+                for (let i = 0; i < tris.length; i += 3) {
+                    const a = verts[tris[i]], b = verts[tris[i + 1]], c = verts[tris[i + 2]];
+                    const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+                    const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+                    let nx = uy * vz - uz * vy;
+                    let ny = uz * vx - ux * vz;
+                    let nz = ux * vy - uy * vx;
+                    const nl = Math.hypot(nx, ny, nz) || 1;
+                    nx /= nl; ny /= nl; nz /= nl;
+
+                    view.setFloat32(offset, nx, true); view.setFloat32(offset + 4, ny, true); view.setFloat32(offset + 8, nz, true);
+                    view.setFloat32(offset + 12, a.x, true); view.setFloat32(offset + 16, a.y, true); view.setFloat32(offset + 20, a.z, true);
+                    view.setFloat32(offset + 24, b.x, true); view.setFloat32(offset + 28, b.y, true); view.setFloat32(offset + 32, b.z, true);
+                    view.setFloat32(offset + 36, c.x, true); view.setFloat32(offset + 40, c.y, true); view.setFloat32(offset + 44, c.z, true);
+                    view.setUint16(offset + 48, 0, true);
+                    offset += 50;
+                }
+            }
+
+            const blob = new Blob([buf], { type: 'application/octet-stream' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `plaque-${currentShape}-v3.2.stl`;
+            link.click();
             await finishLoader();
         }
 
@@ -2122,7 +2297,7 @@ ${partsConfigXml}
         async function processNewRoute(nameStr, pts, firstTime = null, lastTime = null, isNewFile = true) {
             try {
                 showLoader(8, 'GPX-coördinaten & statistieken verwerken...');
-                setStatus("v3.1: Laden...", "loading");
+                setStatus("v3.2: Laden...", "loading");
                 await nextFrame();
 
                 currentPoints = pts;
@@ -2156,7 +2331,7 @@ ${partsConfigXml}
                 await nextFrame();
                 rebuildModel();
 
-                setStatus(`v3.1 Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
+                setStatus(`v3.2 Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
                 await finishLoader();
             } catch (err) {
                 console.error(err);
@@ -2277,26 +2452,7 @@ ${partsConfigXml}
         });
 
         document.getElementById('export3mfBtn').addEventListener('click', exportBambu4Color3MF);
-
-        document.getElementById('exportBtn').addEventListener('click', async () => {
-            showLoader(25, 'Waterdicht .STL-bestand genereren...');
-            await nextFrame();
-            const exporter = new STLExporter();
-            printGroup.rotation.x = Math.PI / 2;
-            printGroup.updateMatrixWorld();
-            showLoader(70, 'STL opslaan...');
-            await nextFrame();
-            const result = exporter.parse(printGroup);
-            printGroup.rotation.x = 0;
-            printGroup.updateMatrixWorld();
-
-            const blob = new Blob([result], { type: 'text/plain' });
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = `plaque-${currentShape}-v3.1.stl`;
-            link.click();
-            await finishLoader();
-        });
+        document.getElementById('exportBtn').addEventListener('click', exportHealedBinarySTL);
 
         window.addEventListener('resize', () => {
             camera.aspect = viewer.clientWidth / viewer.clientHeight;
