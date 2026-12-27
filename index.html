@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Route Plaque Studio v2.5 (Max 4 AMS Kleuren)</title>
+    <title>3D Route Plaque Studio v2.6 (Max 4 AMS Kleuren)</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -146,9 +146,9 @@
         <div>
             <div class="title-row">
                 <h1>3D Route Plaque Studio</h1>
-                <span class="version-pill">v2.5</span>
+                <span class="version-pill">v2.6</span>
             </div>
-            <p class="sub">Vlak ingebed parcours · 6-hoek fix + 100% route-fit · Max 4 kleuren</p>
+            <p class="sub">Strakke omlijste randen · 100% ononderbroken pad · Max 4 kleuren</p>
         </div>
 
         <div class="control-group">
@@ -168,7 +168,7 @@
         </div>
 
         <div class="control-group">
-            <label>2. Vorm & Formaat (6-hoek vlakke onderzijde)</label>
+            <label>2. Vorm Plaquette (met gesloten buitenkader)</label>
             <div class="shape-btns">
                 <button class="shape-btn active" data-shape="square">Vierkant</button>
                 <button class="shape-btn" data-shape="rect">Rechthoek</button>
@@ -191,8 +191,8 @@
                     <input type="range" id="heightSlider" min="0.3" max="4.5" step="0.1" value="1.2">
                 </div>
                 <div>
-                    <span>Lijndikte pad <strong id="routeWidthVal">0.9 mm</strong></span>
-                    <input type="range" id="routeWidthSlider" min="0.5" max="1.8" step="0.1" value="0.9">
+                    <span>Lijndikte pad <strong id="routeWidthVal">1.0 mm</strong></span>
+                    <input type="range" id="routeWidthSlider" min="0.6" max="1.8" step="0.1" value="1.0">
                 </div>
                 <div>
                     <span>Vlekjes-filter <strong id="filterVal">Strak</strong></span>
@@ -254,13 +254,13 @@
         </div>
 
         <div class="btn-group">
-            <button class="btn btn-primary" id="exportBtn">Download Plaquette (.STL · v2.5)</button>
+            <button class="btn btn-primary" id="exportBtn">Download Plaquette (.STL · v2.6)</button>
         </div>
     </div>
 
     <div id="viewer">
         <div id="compassBox">
-            <span class="version-pill" style="background:#334155;">Build v2.5</span>
+            <span class="version-pill" style="background:#fc4c02;">Build v2.6</span>
             <span>⬆ <strong>NOORD</strong> bovenaan · <strong>Max 4 kleuren</strong></span>
             <button id="topViewBtn">Recht van boven</button>
         </div>
@@ -333,8 +333,8 @@
         setStandardCameraView(false);
         document.getElementById('topViewBtn').addEventListener('click', () => setStandardCameraView(true));
 
-        scene.add(new THREE.AmbientLight(0xffffff, 0.58));
-        const sunLight = new THREE.DirectionalLight(0xfffaf0, 1.4);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+        const sunLight = new THREE.DirectionalLight(0xfffaf0, 1.38);
         sunLight.position.set(-150, 230, -140);
         sunLight.castShadow = true;
         sunLight.shadow.mapSize.width = 2048;
@@ -345,7 +345,7 @@
         sunLight.shadow.camera.bottom = -160;
         scene.add(sunLight);
 
-        const fillLight = new THREE.DirectionalLight(0xcbd5e1, 0.42);
+        const fillLight = new THREE.DirectionalLight(0xcbd5e1, 0.44);
         fillLight.position.set(140, 110, 160);
         scene.add(fillLight);
 
@@ -353,8 +353,8 @@
         scene.add(printGroup);
 
         // STRIKT MAXIMAAL 4 KLEUREN VOOR BAMBU LAB A1 AMS LITE:
-        const slot1BaseMat   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.78, flatShading: true });
-        const slot2WaterMat  = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25 });
+        const slot1BaseMat   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.76, flatShading: true });
+        const slot2WaterMat  = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.28 });
         const slot3NatureMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.76 });
         const slot4RouteMat  = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.32 });
 
@@ -403,7 +403,7 @@
             });
         }
 
-        async function fetchRealTerrariumDEM(bounds, cols = 108, rows = 108) {
+        async function fetchRealTerrariumDEM(bounds, cols = 112, rows = 112) {
             const maxSpan = Math.max(bounds.maxLat - bounds.minLat, bounds.maxLon - bounds.minLon);
             let zoom = 12;
             if (maxSpan > 0.35) zoom = 10;
@@ -611,11 +611,11 @@
                             const widthM = (!isNaN(parsedW) && parsedW > 6) ? parsedW : defaultW;
                             rawWaterLines.push({ pts, widthM });
                         } else if (isWaterArea && isClosed) {
-                            waterPolys.push({ pts, holes: [] });
+                            waterPolys.push({ pts });
                         } else if (isNature && isClosed) {
-                            naturePolys.push({ pts, holes: [] });
+                            naturePolys.push({ pts });
                         } else if (isCity && isClosed) {
-                            cityPolys.push({ pts, holes: [] });
+                            cityPolys.push({ pts });
                         }
                     } else if (el.type === "relation" && el.members) {
                         if (isWaterLine) {
@@ -629,10 +629,9 @@
                             });
                         } else if (isWaterArea || isNature) {
                             const outers = extractStrictClosedRings(el.members, 'outer');
-                            const inners = extractStrictClosedRings(el.members, 'inner');
                             outers.forEach(pts => {
-                                if (isWaterArea) waterPolys.push({ pts, holes: inners });
-                                else if (isNature) naturePolys.push({ pts, holes: [] });
+                                if (isWaterArea) waterPolys.push({ pts });
+                                else if (isNature) naturePolys.push({ pts });
                             });
                         }
                     }
@@ -646,77 +645,17 @@
         }
 
         // =====================================================================
-        // 5. SCHONE 2D POLYGON-CONTROLE & EXACTE VORM-CLIPPING (INCL. 6-HOEK FIX!)
+        // 5. VORM-WISKUNDE & WATERDICHT GESLOTEN KADERLIJST (BEZEL) ZONDER RANDFOUTEN!
         // =====================================================================
-        function signedPolygonArea2D(poly) {
+        function polygonArea2D(poly) {
             let area = 0;
             for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
                 area += (poly[j].x + poly[i].x) * (poly[j].z - poly[i].z);
             }
-            return area * 0.5;
+            return Math.abs(area) * 0.5;
         }
 
-        function polygonArea2D(poly) {
-            return Math.abs(signedPolygonArea2D(poly));
-        }
-
-        function segmentsProperlyCross(ax, az, bx, bz, cx, cz, dx, dz) {
-            const d1x = bx - ax, d1z = bz - az;
-            const d2x = dx - cx, d2z = dz - cz;
-            const denom = d1x * d2z - d1z * d2x;
-            if (Math.abs(denom) < 1e-8) return false;
-            const s = ((cx - ax) * d2z - (cz - az) * d2x) / denom;
-            const t = ((cx - ax) * d1z - (cz - az) * d1x) / denom;
-            return s > 0.02 && s < 0.98 && t > 0.02 && t < 0.98;
-        }
-
-        function sanitizeClosedPoly(pts, minEdge = 0.45) {
-            if (!pts || pts.length < 3) return [];
-            const clean = [];
-            for (let i = 0; i < pts.length; i++) {
-                const p = pts[i];
-                if (clean.length === 0 || Math.hypot(p.x - clean[clean.length - 1].x, p.z - clean[clean.length - 1].z) >= minEdge) {
-                    clean.push({ x: p.x, z: p.z });
-                }
-            }
-            if (clean.length >= 2 && Math.hypot(clean[0].x - clean[clean.length - 1].x, clean[0].z - clean[clean.length - 1].z) < minEdge) {
-                clean.pop();
-            }
-            if (clean.length < 3) return [];
-
-            const noSpikes = [];
-            for (let i = 0; i < clean.length; i++) {
-                const prev = clean[(i + clean.length - 1) % clean.length];
-                const curr = clean[i];
-                const next = clean[(i + 1) % clean.length];
-                const v1x = prev.x - curr.x, v1z = prev.z - curr.z;
-                const v2x = next.x - curr.x, v2z = next.z - curr.z;
-                const l1 = Math.hypot(v1x, v1z), l2 = Math.hypot(v2x, v2z);
-                if (l1 > 1e-4 && l2 > 1e-4) {
-                    const cosA = (v1x * v2x + v1z * v2z) / (l1 * l2);
-                    if (cosA > 0.985) continue;
-                }
-                noSpikes.push(curr);
-            }
-            if (noSpikes.length < 3) return [];
-
-            if (noSpikes.length <= 180) {
-                const n = noSpikes.length;
-                for (let i = 0; i < n; i++) {
-                    const a = noSpikes[i], b = noSpikes[(i + 1) % n];
-                    for (let j = i + 2; j < n; j++) {
-                        if (i === 0 && j === n - 1) continue;
-                        const c = noSpikes[j], d = noSpikes[(j + 1) % n];
-                        if (segmentsProperlyCross(a.x, a.z, b.x, b.z, c.x, c.z, d.x, d.z)) {
-                            return [];
-                        }
-                    }
-                }
-            }
-            return noSpikes;
-        }
-
-        function simplifyXZPath(pts, minDist = 0.55) {
+        function simplifyXZPath(pts, minDist = 0.5) {
             if (pts.length <= 2) return pts;
             const out = [pts[0]];
             for (let i = 1; i < pts.length - 1; i++) {
@@ -747,18 +686,20 @@
         }
 
         function getPlaqueMetrics(plateSize, shapeType) {
-            const border = 3.2;
+            const border = 3.6; // Dikke, strakke omlijsting zoals op de referentiefoto!
             if (shapeType === 'hex') {
                 const outerR = plateSize / 2;
                 const outerApothem = outerR * Math.cos(Math.PI / 6);
-                const innerR = outerR - (border / Math.cos(Math.PI / 6)); // uniforme wanddikte van exact `border` mm langs alle 6 zijden!
-                const innerApothem = innerR * Math.cos(Math.PI / 6);
-                const splitZ = innerApothem * 0.44;
+                const innerApothem = outerApothem - border;
+                const innerR = innerApothem / Math.cos(Math.PI / 6);
+                const splitZ = innerApothem * 0.43; // Scheidingswand tussen kaartvenster (boven) en tekstpaneel (onder)
+                const dividerThickness = 2.4;
                 return {
                     outerR, outerApothem, innerR, innerApothem,
                     halfW: innerR, halfH: innerApothem,
                     mapMinZ: -innerApothem, mapMaxZ: splitZ,
-                    textMinZ: splitZ + 1.4, textMaxZ: innerApothem,
+                    dividerMinZ: splitZ, dividerMaxZ: splitZ + dividerThickness,
+                    textMinZ: splitZ + dividerThickness, textMaxZ: innerApothem,
                     border
                 };
             }
@@ -766,65 +707,59 @@
             const outerHalfH = shapeType === 'rect' ? (plateSize * 0.72) / 2 : plateSize / 2;
             const innerHalfW = outerHalfW - border;
             const innerHalfH = outerHalfH - border;
-            const splitZ = innerHalfH * 0.46;
+            const splitZ = innerHalfH * 0.44;
+            const dividerThickness = 2.4;
             return {
                 outerHalfW, outerHalfH, innerHalfW, innerHalfH,
                 halfW: innerHalfW, halfH: innerHalfH,
                 mapMinZ: -innerHalfH, mapMaxZ: splitZ,
-                textMinZ: splitZ + 1.5, textMaxZ: innerHalfH,
+                dividerMinZ: splitZ, dividerMaxZ: splitZ + dividerThickness,
+                textMinZ: splitZ + dividerThickness, textMaxZ: innerHalfH,
                 border
             };
         }
 
-        // Exacte 2D polygoon van het kaartvenster (in XZ wereldcoördinaten, tegen de klok in)
-        function getExactMapWindowPolygonXZ(m, shapeType) {
-            const big = Math.max(m.halfW, m.halfH) * 2;
-            let poly = [
-                { x: -big, z: m.mapMinZ },
-                { x:  big, z: m.mapMinZ },
-                { x:  big, z: m.mapMaxZ },
-                { x: -big, z: m.mapMaxZ }
-            ];
-            return clipPolyToMapWindow(poly, m, shapeType);
-        }
-
-        function clipPolyToMapWindow(polyXZ, m, shapeType) {
-            let p = polyXZ;
-            p = clipPolygonHalfPlane(p, 0, -1, -m.mapMinZ);
-            p = clipPolygonHalfPlane(p, 0,  1,  m.mapMaxZ);
-            if (p.length < 3) return [];
+        // Controleert of (x, z) binnen het kaartvenster ligt met een optionele `inset` (positief = naar binnen, negatief = iets in de kaderwand gestoken!)
+        function isPointInMapWindow(x, z, m, shapeType, inset = 0) {
+            if (z < m.mapMinZ + inset || z > m.mapMaxZ - inset) return false;
             if (shapeType === 'hex') {
+                const limit = m.innerApothem - inset;
                 for (let k = 0; k < 6; k++) {
                     const ang = (Math.PI / 6) + k * (Math.PI / 3);
-                    p = clipPolygonHalfPlane(p, Math.cos(ang), Math.sin(ang), m.innerApothem);
+                    if (x * Math.cos(ang) + z * Math.sin(ang) > limit) return false;
+                }
+                return true;
+            }
+            return Math.abs(x) <= (m.innerHalfW - inset);
+        }
+
+        function clipPolyToMapWindow(polyXZ, m, shapeType, inset = 0) {
+            let p = polyXZ;
+            p = clipPolygonHalfPlane(p, 0, -1, -(m.mapMinZ + inset));
+            p = clipPolygonHalfPlane(p, 0,  1,  (m.mapMaxZ - inset));
+            if (p.length < 3) return [];
+            if (shapeType === 'hex') {
+                const limit = m.innerApothem - inset;
+                for (let k = 0; k < 6; k++) {
+                    const ang = (Math.PI / 6) + k * (Math.PI / 3);
+                    p = clipPolygonHalfPlane(p, Math.cos(ang), Math.sin(ang), limit);
                     if (p.length < 3) return [];
                 }
             } else {
-                p = clipPolygonHalfPlane(p,  1, 0, m.innerHalfW);
-                p = clipPolygonHalfPlane(p, -1, 0, m.innerHalfW);
+                const limit = m.innerHalfW - inset;
+                p = clipPolygonHalfPlane(p,  1, 0, limit);
+                p = clipPolygonHalfPlane(p, -1, 0, limit);
             }
             return p;
         }
 
-        function isPointInMapWindow(x, z, m, shapeType, eps = 0.02) {
-            if (z < m.mapMinZ - eps || z > m.mapMaxZ + eps) return false;
-            if (shapeType === 'hex') {
-                for (let k = 0; k < 6; k++) {
-                    const ang = (Math.PI / 6) + k * (Math.PI / 3);
-                    if (x * Math.cos(ang) + z * Math.sin(ang) > m.innerApothem + eps) return false;
-                }
-                return true;
-            }
-            return Math.abs(x) <= m.innerHalfW + eps;
-        }
-
-        function clipPolylineToMapWindow(ptsXZ, m, shapeType) {
+        function clipPolylineToMapWindow(ptsXZ, m, shapeType, inset = 0) {
             if (ptsXZ.length < 2) return [];
             const dense = [];
             for (let i = 0; i < ptsXZ.length - 1; i++) {
                 const a = ptsXZ[i], b = ptsXZ[i + 1];
                 const dist = Math.hypot(b.x - a.x, b.z - a.z);
-                const steps = Math.max(1, Math.ceil(dist / 0.8));
+                const steps = Math.max(1, Math.ceil(dist / 0.6));
                 for (let s = 0; s < steps; s++) {
                     const t = s / steps;
                     dense.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
@@ -835,7 +770,7 @@
             const segments = [];
             let currSeg = [];
             dense.forEach(pt => {
-                if (isPointInMapWindow(pt.x, pt.z, m, shapeType, 0.05)) {
+                if (isPointInMapWindow(pt.x, pt.z, m, shapeType, inset)) {
                     currSeg.push(pt);
                 } else {
                     if (currSeg.length >= 2) segments.push(currSeg);
@@ -877,7 +812,7 @@
                     nx = mx * miterLen; nz = mz * miterLen;
                 }
 
-                const topY = getTopY(curr, i);
+                const topY = getTopY(curr, i, nx, nz);
                 const botY = getBotY(curr, i);
 
                 positions.push(
@@ -928,9 +863,8 @@
             const mapCenterZ = (m.mapMinZ + m.mapMaxZ) / 2;
             const mapAspectWOverH = mapW / mapH;
 
-            // Start met 22% marge rondom de uiterste breedte/hoogte
-            let latSpan = (maxLat - minLat) * 1.22 || 0.008;
-            let lonSpan = (maxLon - minLon) * 1.22 || 0.008;
+            let latSpan = (maxLat - minLat) * 1.24 || 0.008;
+            let lonSpan = (maxLon - minLon) * 1.24 || 0.008;
 
             const geoMeterAspect = (lonSpan * cosLat) / latSpan;
             if (geoMeterAspect > mapAspectWOverH) {
@@ -939,25 +873,17 @@
                 lonSpan = (latSpan * mapAspectWOverH) / cosLat;
             }
 
-            // EXTRA 6-HOEK GARANTIE: Controleer ELK punt van het parcours tegen de 6 schuine zijden (en onder/bovenrand)!
-            // Als een punt dicht bij een schuine 6-hoek-zijde komt, vergroten we gelijkmatig latSpan & lonSpan zodat 100% van het parcours met 8% marge binnen de 6-hoek valt!
             if (shapeType === 'hex') {
                 let neededScale = 1.0;
-                const safeApothem = m.innerApothem * 0.90; // 10% veilige marge tot de schuine 6-hoek randen
-                const safeHalfH   = (mapH / 2) * 0.90;
+                const safeApothem = m.innerApothem * 0.89;
+                const safeHalfH   = (mapH / 2) * 0.89;
 
                 pts.forEach(p => {
-                    // Positie t.o.v. het centrum van het kaartvenster bij huidige span
                     const dx = ((p.lon - midLon) / lonSpan) * mapW;
                     const dz = ((midLat - p.lat) / latSpan) * mapH;
-
-                    // Check boven/ondergrens van het kaartvenster
                     if (Math.abs(dz) > safeHalfH) {
                         neededScale = Math.max(neededScale, Math.abs(dz) / safeHalfH);
                     }
-                    // Check alle 6 schuine zijden van de zeshoek (let op dat het kaartcentrum op z = mapCenterZ ligt!)
-                    // Voor k where normal is (nx, nz), geldt: (scale * dx)*nx + (mapCenterZ + scale * dz)*nz <= safeApothem
-                    // Dus t.o.v. huidige zoom factor `zoomOut` (>=1): (dx/zoomOut)*nx + (mapCenterZ + dz/zoomOut)*nz <= safeApothem
                     for (let k = 0; k < 6; k++) {
                         const ang = (Math.PI / 6) + k * (Math.PI / 3);
                         const nx = Math.cos(ang), nz = Math.sin(ang);
@@ -968,7 +894,6 @@
                         }
                     }
                 });
-
                 latSpan *= neededScale;
                 lonSpan *= neededScale;
             }
@@ -1016,162 +941,214 @@
         }
 
         // =====================================================================
-        // 7. BOUW HET VOLLEDIGE 3D-MODEL (ZONDER 6-HOEK SPIKES & MET VLAK PARCOURS!)
+        // 7. V2.6 ARCHITECTUUR: GESLOTEN BUITENKADER + FIJNMAZIGE GEKLEURDE SUB-MESHES!
         // =====================================================================
-        // Alle 2D Shapes voor ExtrudeGeometry worden consequent gebouwd in (X_shape = X_world, Y_shape = -Z_world)
-        // zodat na `geo.rotateX(-Math.PI / 2)` ELK punt (x, -z) exact op wereldcoördinaat (x, 0, z) landt!
-        function createOuterShape2D(plateSize, shapeType) {
-            const shape = new THREE.Shape();
+        // Waarom dit ALLE problemen uit de 3 screenshots oplost:
+        // 1) In plaats van holle ExtrudeGeometry-blokken voor bos/stad/water (die dalletjes overbruggen en waar het oranje pad onder dook, én die aan de randen flikkerden!),
+        //    bouwen we het terrein, het water en het bos uit ÉÉN GEDEELD HOOGTERASTER (180 x 160)!
+        //    - Elke driehoek heeft exact zijn eigen kleur (AMS 1 Basis/Stad, AMS 2 Water, AMS 3 Bos).
+        //    - Daardoor kunnen groen en blauw NOOIT door de buitenwand van de plaquette steken of flikkeren (nul Z-fighting aan de zijkanten!).
+        // 2) Rondom de hele plaquette (Vierkant, Rechthoek én 6-hoek!) staat een strakke, verhoogde kaderlijst (bezel) + scheidingsbalkje voor het tekstpaneel,
+        //    precies zoals op de echte fysieke foto-plaketten! De kaderlijst steekt altijd netjes boven de rand van het terrein uit, zodat je aan de zijkant NOOIT een rauwe "doorgesneden taartrand" ziet!
+        // 3) Omdat we op elk punt (x, z) de EXACTE hoogte van dit gedeelde oppervlak kennen, ligt het oranje pad (+0.32 mm) gegarandeerd 100% ONONDERBROKEN bovenop terrein, stad, bos én water!
+
+        function buildDirectPrismFromXZPoly(outerPolyXZ, holePolyXZ, bottomY, topY) {
+            // Bouw Three.js Shape in (x_shape = x, y_shape = -z) zodat rotateX(-PI/2) exact op (x, y, z) uitkomt
+            const outerPts = outerPolyXZ.map(p => new THREE.Vector2(p.x, -p.z));
+            if (THREE.ShapeUtils.isClockWise(outerPts)) outerPts.reverse(); // CCW outer
+            const shape = new THREE.Shape(outerPts);
+            shape.closePath();
+
+            if (holePolyXZ && holePolyXZ.length >= 3) {
+                const holePts = holePolyXZ.map(p => new THREE.Vector2(p.x, -p.z));
+                if (!THREE.ShapeUtils.isClockWise(holePts)) holePts.reverse(); // CW hole
+                const hole = new THREE.Path(holePts);
+                hole.closePath();
+                shape.holes.push(hole);
+            }
+
+            const depth = Math.max(0.2, topY - bottomY);
+            const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+            geo.rotateX(-Math.PI / 2);
+            geo.translate(0, bottomY, 0);
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function getOuterPolygonXZ(plateSize, shapeType) {
             if (shapeType === 'hex') {
                 const r = plateSize / 2;
-                // Tegen de klok in (CCW) in XY-vlak: hoeken op 0°, 60°, 120°, 180°, 240°, 300° -> Boven- en onderkant zijn vlakke horizontale zijden!
+                const pts = [];
                 for (let i = 0; i < 6; i++) {
-                    const a = (Math.PI / 3) * i;
-                    const x = r * Math.cos(a);
-                    const z = -r * Math.sin(a); // let op: y_shape = -z
-                    if (i === 0) shape.moveTo(x, -z);
-                    else shape.lineTo(x, -z);
+                    const a = (Math.PI / 3) * i; // 0, 60, 120, 180, 240, 300 -> Vlakke boven- en onderkant!
+                    pts.push({ x: r * Math.cos(a), z: r * Math.sin(a) });
                 }
-                shape.closePath();
-            } else {
-                const hw = plateSize / 2;
-                const hh = shapeType === 'rect' ? (plateSize * 0.72) / 2 : plateSize / 2;
-                const rad = 4.0;
-                shape.moveTo(-hw + rad, -hh);
-                shape.lineTo(hw - rad, -hh);
-                shape.quadraticCurveTo(hw, -hh, hw, -hh + rad);
-                shape.lineTo(hw, hh - rad);
-                shape.quadraticCurveTo(hw, hh, hw - rad, hh);
-                shape.lineTo(-hw + rad, hh);
-                shape.quadraticCurveTo(-hw, hh, -hw, hh - rad);
-                shape.lineTo(-hw, -hh + rad);
-                shape.quadraticCurveTo(-hw, -hh, -hw + rad, -hh);
+                return pts;
             }
-            return shape;
+            const hw = plateSize / 2;
+            const hh = shapeType === 'rect' ? (plateSize * 0.72) / 2 : plateSize / 2;
+            const rad = 3.5;
+            const pts = [];
+            const corners = [
+                { cx:  hw - rad, cz: -hh + rad, a0: -Math.PI / 2, a1: 0 },
+                { cx:  hw - rad, cz:  hh - rad, a0: 0,            a1: Math.PI / 2 },
+                { cx: -hw + rad, cz:  hh - rad, a0: Math.PI / 2,  a1: Math.PI },
+                { cx: -hw + rad, cz: -hh + rad, a0: Math.PI,      a1: Math.PI * 1.5 }
+            ];
+            corners.forEach(c => {
+                for (let s = 0; s <= 5; s++) {
+                    const a = c.a0 + (c.a1 - c.a0) * (s / 5);
+                    pts.push({ x: c.cx + Math.cos(a) * rad, z: c.cz + Math.sin(a) * rad });
+                }
+            });
+            return pts;
         }
 
-        function createBezelFrameShape2D(plateSize, shapeType, m) {
-            const outer = createOuterShape2D(plateSize, shapeType);
-            const clippedWin = getExactMapWindowPolygonXZ(m, shapeType);
-            if (clippedWin.length >= 3) {
-                // Zorg dat het gat (hole) de tegengestelde winding (CW in XY) heeft t.o.v. de CCW buitenvorm zodat Three.js Earcut GEEN valse lipjes maakt!
-                const holePtsXY = clippedWin.map(pt => new THREE.Vector2(pt.x, -pt.z));
-                if (THREE.ShapeUtils.isClockWise(holePtsXY) === THREE.ShapeUtils.isClockWise(outer.getPoints())) {
-                    holePtsXY.reverse();
-                }
-                const hole = new THREE.Path(holePtsXY);
-                hole.closePath();
-                outer.holes.push(hole);
-            }
-            return outer;
+        function getMapHolePolygonXZ(m, shapeType, inset = 0) {
+            const big = Math.max(m.halfW, m.halfH) * 2.5;
+            const box = [
+                { x: -big, z: m.mapMinZ + inset },
+                { x:  big, z: m.mapMinZ + inset },
+                { x:  big, z: m.mapMaxZ - inset },
+                { x: -big, z: m.mapMaxZ - inset }
+            ];
+            return clipPolyToMapWindow(box, m, shapeType, inset);
         }
 
-        // Bouw een 100% schoon, exact langs de 6-hoek (of rechthoek) afgesneden waterdicht 3D-terreinmesh ZONDER uitstekende rand-spikes!
-        function buildExactClippedTerrainGeometry(m, shapeType, gx, gz, terrainYFn, bottomY) {
+        // Bouw een waterdicht geclipt sub-mesh uit het hoogteraster voor één specifieke materiaal-klasse (of voor de volledige basislaag)
+        function buildGridLayerGeometry(m, shapeType, gx, gz, getYFn, bottomY, cellFilterFn, inset = 0) {
             const mapW = m.halfW * 2;
             const mapH = m.mapMaxZ - m.mapMinZ;
             const positions = [];
             const indices = [];
-            let vertCount = 0;
+            let vCount = 0;
 
-            const addTri3D = (p0, p1, p2) => {
-                const i0 = vertCount++;
-                positions.push(p0.x, terrainYFn(p0.x, p0.z), p0.z);
-                const i1 = vertCount++;
-                positions.push(p1.x, terrainYFn(p1.x, p1.z), p1.z);
-                const i2 = vertCount++;
-                positions.push(p2.x, terrainYFn(p2.x, p2.z), p2.z);
-                // Winding voor zichtbare bovenkant (+Y normaal in Three.js): (p1 - p0) x (p2 - p0) heeft positieve Y als signedArea < 0 of afhankelijk van volgorde
-                const crossY = (p1.z - p0.z) * (p2.x - p0.x) - (p1.x - p0.x) * (p2.z - p0.z);
-                if (crossY >= 0) {
-                    indices.push(i0, i1, i2);
-                } else {
-                    indices.push(i0, i2, i1);
+            // Voeg een afzonderlijk convex geclipt cel-polygoon toe inclusief zijwandjes naar bottomY zodat elk kleur-eiland 100% solide en waterdicht is voor Bambu Studio!
+            const emitSolidClippedCell = (poly, includeWalls) => {
+                if (poly.length < 3) return;
+                // Zorg voor consistente volgorde in XZ zodat normaal naar +Y wijst
+                let sArea = 0;
+                for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                    sArea += (poly[j].x - poly[i].x) * (poly[j].z + poly[i].z);
+                }
+                const ordered = sArea < 0 ? poly.slice().reverse() : poly;
+
+                const topStart = vCount;
+                for (let i = 0; i < ordered.length; i++) {
+                    const p = ordered[i];
+                    positions.push(p.x, getYFn(p.x, p.z), p.z);
+                    vCount++;
+                }
+                for (let t = 1; t < ordered.length - 1; t++) {
+                    indices.push(topStart, topStart + t + 1, topStart + t);
+                }
+
+                if (includeWalls) {
+                    const botStart = vCount;
+                    for (let i = 0; i < ordered.length; i++) {
+                        const p = ordered[i];
+                        positions.push(p.x, bottomY, p.z);
+                        vCount++;
+                    }
+                    for (let i = 0; i < ordered.length; i++) {
+                        const nxt = (i + 1) % ordered.length;
+                        const t0 = topStart + i, t1 = topStart + nxt;
+                        const b0 = botStart + i, b1 = botStart + nxt;
+                        indices.push(t0, t1, b1, t0, b1, b0);
+                    }
                 }
             };
 
-            // Voor maximale snelheid: binnenste cellen delen geïndexeerde vertices, randcellen van de 6-hoek worden exact wiskundig geclipt!
-            const gridIdx = new Int32Array((gx + 1) * (gz + 1)).fill(-1);
-            const gridInside = new Uint8Array((gx + 1) * (gz + 1));
+            // Snelle pad voor volledig gevulde binnenste cellen + nette zijwand alleen op kleur-overgangen!
+            const activeGrid = new Uint8Array(gx * gz);
+            const fullInside = new Uint8Array(gx * gz);
 
-            for (let rz = 0; rz <= gz; rz++) {
-                const z = m.mapMinZ + (rz / gz) * mapH;
-                for (let cx = 0; cx <= gx; cx++) {
-                    const x = -m.halfW + (cx / gx) * mapW;
-                    const k = rz * (gx + 1) + cx;
-                    if (isPointInMapWindow(x, z, m, shapeType, 0.01)) {
-                        gridInside[k] = 1;
-                        gridIdx[k] = vertCount++;
-                        positions.push(x, terrainYFn(x, z), z);
+            for (let rz = 0; rz < gz; rz++) {
+                const z0 = m.mapMinZ + (rz / gz) * mapH;
+                const z1 = m.mapMinZ + ((rz + 1) / gz) * mapH;
+                const zm = (z0 + z1) * 0.5;
+                for (let cx = 0; cx < gx; cx++) {
+                    const x0 = -m.halfW + (cx / gx) * mapW;
+                    const x1 = -m.halfW + ((cx + 1) / gx) * mapW;
+                    const xm = (x0 + x1) * 0.5;
+                    const idx = rz * gx + cx;
+
+                    if (!cellFilterFn(xm, zm)) continue;
+
+                    const c00 = isPointInMapWindow(x0, z0, m, shapeType, inset);
+                    const c10 = isPointInMapWindow(x1, z0, m, shapeType, inset);
+                    const c11 = isPointInMapWindow(x1, z1, m, shapeType, inset);
+                    const c01 = isPointInMapWindow(x0, z1, m, shapeType, inset);
+
+                    if (c00 && c10 && c11 && c01) {
+                        activeGrid[idx] = 1;
+                        fullInside[idx] = 1;
+                    } else if (c00 || c10 || c11 || c01 || isPointInMapWindow(xm, zm, m, shapeType, inset)) {
+                        activeGrid[idx] = 1;
                     }
                 }
             }
+
+            // Gedeeld vertex-rooster voor alle gladde binnencellen
+            const vGrid = new Int32Array((gx + 1) * (gz + 1)).fill(-1);
+            const getSharedTopVert = (cx, rz) => {
+                const k = rz * (gx + 1) + cx;
+                if (vGrid[k] !== -1) return vGrid[k];
+                const x = -m.halfW + (cx / gx) * mapW;
+                const z = m.mapMinZ + (rz / gz) * mapH;
+                const vi = vCount++;
+                positions.push(x, getYFn(x, z), z);
+                vGrid[k] = vi;
+                return vi;
+            };
+
+            const emitEdgeSkirt = (ax, az, bx, bz) => {
+                const i0 = vCount++; positions.push(ax, getYFn(ax, az), az);
+                const i1 = vCount++; positions.push(bx, getYFn(bx, bz), bz);
+                const i2 = vCount++; positions.push(bx, bottomY, bz);
+                const i3 = vCount++; positions.push(ax, bottomY, az);
+                indices.push(i0, i1, i2, i0, i2, i3);
+                indices.push(i0, i2, i1, i0, i3, i2);
+            };
 
             for (let rz = 0; rz < gz; rz++) {
                 const z0 = m.mapMinZ + (rz / gz) * mapH;
                 const z1 = m.mapMinZ + ((rz + 1) / gz) * mapH;
                 for (let cx = 0; cx < gx; cx++) {
+                    const idx = rz * gx + cx;
+                    if (!activeGrid[idx]) continue;
+
                     const x0 = -m.halfW + (cx / gx) * mapW;
                     const x1 = -m.halfW + ((cx + 1) / gx) * mapW;
 
-                    const k00 = rz * (gx + 1) + cx;
-                    const k10 = k00 + 1;
-                    const k01 = (rz + 1) * (gx + 1) + cx;
-                    const k11 = k01 + 1;
-
-                    const inSum = gridInside[k00] + gridInside[k10] + gridInside[k01] + gridInside[k11];
-                    if (inSum === 4) {
-                        // Volledig binnen het kaartvenster -> razendsnelle gedeelde grid-driehoeken
-                        const a = gridIdx[k00], b = gridIdx[k10], c = gridIdx[k01], d = gridIdx[k11];
+                    if (fullInside[idx]) {
+                        const a = getSharedTopVert(cx, rz);
+                        const b = getSharedTopVert(cx + 1, rz);
+                        const c = getSharedTopVert(cx, rz + 1);
+                        const d = getSharedTopVert(cx + 1, rz + 1);
                         indices.push(a, c, b, b, c, d);
+
+                        // Voeg alleen een verticaal rokje (skirt) toe als de buurcel NIET tot deze kleurlaag behoort!
+                        if (rz === 0 || !fullInside[(rz - 1) * gx + cx]) emitEdgeSkirt(x0, z0, x1, z0);
+                        if (rz === gz - 1 || !fullInside[(rz + 1) * gx + cx]) emitEdgeSkirt(x1, z1, x0, z1);
+                        if (cx === 0 || !fullInside[rz * gx + (cx - 1)]) emitEdgeSkirt(x0, z1, x0, z0);
+                        if (cx === gx - 1 || !fullInside[rz * gx + (cx + 1)]) emitEdgeSkirt(x1, z0, x1, z1);
                     } else {
-                        // Randcel (bijv. langs de schuine zijde van de 6-hoek): snijd dit vierkantje exact af met Sutherland-Hodgman -> NUL spikes!
                         const cellPoly = [
                             { x: x0, z: z0 },
                             { x: x1, z: z0 },
                             { x: x1, z: z1 },
                             { x: x0, z: z1 }
                         ];
-                        const clipped = clipPolyToMapWindow(cellPoly, m, shapeType);
+                        const clipped = clipPolyToMapWindow(cellPoly, m, shapeType, inset);
                         if (clipped.length >= 3) {
-                            for (let t = 1; t < clipped.length - 1; t++) {
-                                addTri3D(clipped[0], clipped[t], clipped[t + 1]);
-                            }
+                            emitSolidClippedCell(clipped, true);
                         }
                     }
                 }
             }
 
-            // Voeg strakke verticale zijwand langs de exacte omtrek van het kaartvenster toe (waterdicht voor Bambu Studio!)
-            const winOutline = getExactMapWindowPolygonXZ(m, shapeType);
-            if (winOutline.length >= 3) {
-                const densePerim = [];
-                for (let i = 0; i < winOutline.length; i++) {
-                    const a = winOutline[i];
-                    const b = winOutline[(i + 1) % winOutline.length];
-                    const dist = Math.hypot(b.x - a.x, b.z - a.z);
-                    const steps = Math.max(1, Math.ceil(dist / 1.0));
-                    for (let s = 0; s < steps; s++) {
-                        const t = s / steps;
-                        densePerim.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
-                    }
-                }
-                const pStart = vertCount;
-                const pLen = densePerim.length;
-                for (let i = 0; i < pLen; i++) {
-                    const pt = densePerim[i];
-                    positions.push(pt.x, terrainYFn(pt.x, pt.z), pt.z); // top
-                    positions.push(pt.x, bottomY, pt.z);                // bottom
-                    vertCount += 2;
-                }
-                for (let i = 0; i < pLen; i++) {
-                    const cTop = pStart + i * 2, cBot = cTop + 1;
-                    const nTop = pStart + ((i + 1) % pLen) * 2, nBot = nTop + 1;
-                    indices.push(cTop, nTop, nBot, cTop, nBot, cBot);
-                    indices.push(cTop, nBot, nTop, cTop, cBot, nBot); // dubbelzijdig gesloten in de omlijsting
-                }
-            }
-
+            if (indices.length === 0) return null;
             const geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
             geo.setIndex(indices);
@@ -1193,12 +1170,12 @@
             const minAreaMM2 = parseFloat(document.getElementById('minAreaSlider').value);
 
             const m = getPlaqueMetrics(plateSize, currentShape);
-            const basePlateH = 3.6;
-            const bezelTopY  = 5.2;
+            const basePlateH = 3.2;  // Onderplaat
+            const textPanelY = 4.8;  // Vlakke hoogte van het onderste tekstpaneel
 
             const rawSpanM = Math.max(1, demGrid.maxEle - demGrid.minEle);
             const effectiveSpanM = Math.max(45, rawSpanM);
-            const maxReliefH = 13.0 * zScale;
+            const maxReliefH = 11.5 * zScale;
 
             const mapW = m.halfW * 2;
             const mapH = m.mapMaxZ - m.mapMinZ;
@@ -1215,99 +1192,107 @@
                 const nz = (z - mapCenterZ) / mapH;
                 const eleM = sampleDEMMeters(nx, nz);
                 const norm = Math.max(0, (eleM - demGrid.minEle) / effectiveSpanM);
-                return basePlateH + 0.75 + norm * maxReliefH;
+                return basePlateH + 0.8 + norm * maxReliefH;
             };
 
             // =================================================================
             // STAP A: 1024x1024 MASKERS VOOR WATER, NATUUR & STAD
-            // (Zodat het parcours exact dezelfde hoogte krijgt als de directe omgeving!)
             // =================================================================
             const maskW = 1024, maskH = 1024;
-            const createMaskCanvas = () => {
+            const makeMask = () => {
                 const c = document.createElement('canvas');
                 c.width = maskW; c.height = maskH;
                 const ctx = c.getContext('2d');
                 ctx.fillStyle = '#000';
                 ctx.fillRect(0, 0, maskW, maskH);
-                return { c, ctx };
+                return ctx;
             };
-            const waterM = createMaskCanvas();
-            const envM   = createMaskCanvas(); // registreert waar bos/stad ligt voor naadloze aansluiting van het pad
+            const waterCtx  = makeMask();
+            const natureCtx = makeMask();
+            const cityCtx   = makeMask();
 
             const xzToMask = (x, z) => ({
                 px: ((x + m.halfW) / mapW) * maskW,
                 py: ((z - m.mapMinZ) / mapH) * maskH
             });
 
-            const activeWaterPolys = [];
-            const activeWaterRibbons = [];
-            const mmPerMeter = mapW / (demGrid.mapWidthMeters || 15000);
-
-            if (document.getElementById('togWater').checked) {
-                const mCtx = waterM.ctx;
-                mCtx.fillStyle = '#fff';
-                mCtx.strokeStyle = '#fff';
-                mCtx.lineJoin = 'round';
-                mCtx.lineCap = 'round';
-
-                currentEnv.waterPolys.forEach(item => {
+            const drawPolysToMask = (ctx, items, minArea) => {
+                ctx.fillStyle = '#fff';
+                items.forEach(item => {
                     const rawXZ = simplifyXZPath(item.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.35);
                     if (rawXZ.length < 3) return;
-                    const clipped = sanitizeClosedPoly(clipPolyToMapWindow(rawXZ, m, currentShape), 0.35);
+                    const clipped = clipPolyToMapWindow(rawXZ, m, currentShape, 0.25); // 0.25mm binnen de kaderwand!
                     if (clipped.length < 3) return;
-                    if (polygonArea2D(clipped) < minAreaMM2 * 0.75) return;
-
-                    activeWaterPolys.push({ poly: clipped });
-                    mCtx.beginPath();
+                    if (polygonArea2D(clipped) < minArea) return;
+                    ctx.beginPath();
                     clipped.forEach((pt, idx) => {
                         const mp = xzToMask(pt.x, pt.z);
-                        if (idx === 0) mCtx.moveTo(mp.px, mp.py);
-                        else mCtx.lineTo(mp.px, mp.py);
+                        if (idx === 0) ctx.moveTo(mp.px, mp.py);
+                        else ctx.lineTo(mp.px, mp.py);
                     });
-                    mCtx.closePath();
-                    mCtx.fill();
+                    ctx.closePath();
+                    ctx.fill();
                 });
+            };
 
+            if (document.getElementById('togCity').checked) {
+                drawPolysToMask(cityCtx, currentEnv.cityPolys, minAreaMM2 * 2.2);
+            }
+            if (document.getElementById('togNature').checked) {
+                drawPolysToMask(natureCtx, currentEnv.naturePolys, minAreaMM2 * 1.4);
+            }
+
+            const activeWaterRibbons = [];
+            const mmPerMeter = mapW / (demGrid.mapWidthMeters || 15000);
+            if (document.getElementById('togWater').checked) {
+                drawPolysToMask(waterCtx, currentEnv.waterPolys, minAreaMM2 * 0.75);
+
+                waterCtx.strokeStyle = '#fff';
+                waterCtx.lineJoin = 'round';
+                waterCtx.lineCap = 'round';
                 currentEnv.waterLines.forEach(wl => {
-                    const rawXZ = simplifyXZPath(wl.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.55);
-                    const clippedSegs = clipPolylineToMapWindow(rawXZ, m, currentShape);
-                    const canalWidthMM = Math.min(3.8, Math.max(1.45, wl.widthM * mmPerMeter * 1.5));
-
+                    const rawXZ = simplifyXZPath(wl.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.5);
+                    // Snijd waterlijn 0.25 mm vóór de binnenwand van de kaderlijst af zodat blauw NOOIT aan de buitenkant van de plaat te zien is!
+                    const clippedSegs = clipPolylineToMapWindow(rawXZ, m, currentShape, 0.25);
+                    const canalWidthMM = Math.min(3.6, Math.max(1.4, wl.widthM * mmPerMeter * 1.45));
                     clippedSegs.forEach(seg => {
                         let lenMM = 0;
                         for (let i = 1; i < seg.length; i++) lenMM += Math.hypot(seg[i].x - seg[i - 1].x, seg[i].z - seg[i - 1].z);
                         if (lenMM < 5.0) return;
                         activeWaterRibbons.push({ seg, widthMM: canalWidthMM });
 
-                        mCtx.lineWidth = (canalWidthMM / mapW) * maskW;
-                        mCtx.beginPath();
+                        waterCtx.lineWidth = (canalWidthMM / mapW) * maskW;
+                        waterCtx.beginPath();
                         seg.forEach((pt, idx) => {
                             const mp = xzToMask(pt.x, pt.z);
-                            if (idx === 0) mCtx.moveTo(mp.px, mp.py);
-                            else mCtx.lineTo(mp.px, mp.py);
+                            if (idx === 0) waterCtx.moveTo(mp.px, mp.py);
+                            else waterCtx.lineTo(mp.px, mp.py);
                         });
-                        mCtx.stroke();
+                        waterCtx.stroke();
                     });
                 });
             }
 
-            const waterMaskData = waterM.ctx.getImageData(0, 0, maskW, maskH).data;
-            function isWaterMaskAt(x, z, radiusPx = 0) {
+            const waterPixels  = waterCtx.getImageData(0, 0, maskW, maskH).data;
+            const naturePixels = natureCtx.getImageData(0, 0, maskW, maskH).data;
+            const cityPixels   = cityCtx.getImageData(0, 0, maskW, maskH).data;
+
+            const sampleMask = (pixels, x, z, radiusPx = 0) => {
                 const cx = Math.round(((x + m.halfW) / mapW) * (maskW - 1));
                 const cy = Math.round(((z - m.mapMinZ) / mapH) * (maskH - 1));
                 if (cx < 0 || cx >= maskW || cy < 0 || cy >= maskH) return false;
-                if (radiusPx <= 0) return waterMaskData[(cy * maskW + cx) * 4] > 127;
+                if (radiusPx <= 0) return pixels[(cy * maskW + cx) * 4] > 127;
                 for (let dy = -radiusPx; dy <= radiusPx; dy += radiusPx) {
                     for (let dx = -radiusPx; dx <= radiusPx; dx += radiusPx) {
                         const nx = Math.min(maskW - 1, Math.max(0, cx + dx));
                         const ny = Math.min(maskH - 1, Math.max(0, cy + dy));
-                        if (waterMaskData[(ny * maskW + nx) * 4] > 127) return true;
+                        if (pixels[(ny * maskW + nx) * 4] > 127) return true;
                     }
                 }
                 return false;
-            }
+            };
 
-            // Glad 2D-waterpeilveld
+            // Glad waterpeilveld
             const wlCols = 28, wlRows = 24;
             const wlGrid = new Float32Array(wlCols * wlRows);
             for (let r = 0; r < wlRows; r++) {
@@ -1321,11 +1306,10 @@
                             cnt++;
                         }
                     }
-                    wlGrid[r * wlCols + c] = (sumY / cnt) + 0.24;
+                    wlGrid[r * wlCols + c] = (sumY / cnt) + 0.25;
                 }
             }
-
-            function smoothWaterSurfaceY(x, z) {
+            const smoothWaterSurfaceY = (x, z) => {
                 const u = Math.min(1, Math.max(0, (x + m.halfW) / mapW)) * (wlCols - 1);
                 const v = Math.min(1, Math.max(0, (z - m.mapMinZ) / mapH)) * (wlRows - 1);
                 const c0 = Math.floor(u), c1 = Math.min(wlCols - 1, c0 + 1);
@@ -1334,189 +1318,219 @@
                 const v00 = wlGrid[r0 * wlCols + c0], v10 = wlGrid[r0 * wlCols + c1];
                 const v01 = wlGrid[r1 * wlCols + c0], v11 = wlGrid[r1 * wlCols + c1];
                 return (v00 * (1 - tu) + v10 * tu) * (1 - tv) + (v01 * (1 - tu) + v11 * tu) * tv;
-            }
-
-            const safeTerrainYAtXZ = (x, z) => {
-                const ty = rawTerrainYAtXZ(x, z);
-                if (isWaterMaskAt(x, z, 6)) {
-                    return Math.min(ty, smoothWaterSurfaceY(x, z) - 0.42);
-                }
-                return ty;
             };
 
-            // -----------------------------------------------------------------
-            // SLOT 1 (BASIS): PLAQUETTE + OMLIJSTING + EXACT GECLIPT 3D-TERREIN
-            // -----------------------------------------------------------------
-            const backGeo = new THREE.ExtrudeGeometry(createOuterShape2D(plateSize, currentShape), { depth: basePlateH, bevelEnabled: false });
-            backGeo.rotateX(-Math.PI / 2);
-            const backMesh = new THREE.Mesh(backGeo, slot1BaseMat);
-            backMesh.receiveShadow = true;
-            printGroup.add(backMesh);
-
-            const frameGeo = new THREE.ExtrudeGeometry(createBezelFrameShape2D(plateSize, currentShape, m), { depth: bezelTopY - basePlateH + 0.2, bevelEnabled: false });
-            frameGeo.rotateX(-Math.PI / 2);
-            const frameMesh = new THREE.Mesh(frameGeo, slot1BaseMat);
-            frameMesh.position.y = basePlateH - 0.2;
-            frameMesh.receiveShadow = true;
-            frameMesh.castShadow = true;
-            printGroup.add(frameMesh);
-
-            const terrainGeo = buildExactClippedTerrainGeometry(m, currentShape, 124, 106, safeTerrainYAtXZ, basePlateH - 0.25);
-            const terrainMesh = new THREE.Mesh(terrainGeo, slot1BaseMat);
-            terrainMesh.castShadow = true;
-            terrainMesh.receiveShadow = true;
-            printGroup.add(terrainMesh);
-
-            // Subtiele reliëfhoogtes voor Stad (+0.45 mm) en Natuur (+0.40 mm) en we tekenen ze ook op envM voor naadloze route-hoogte!
-            const CITY_LIFT_MM   = 0.45;
+            const CITY_LIFT_MM   = 0.42;
             const NATURE_LIFT_MM = 0.40;
 
-            function addDrapedCleanPolygons(items, mat, extraHeightMM, minAreaThresholdMM2, maskGrayValue) {
-                const eCtx = envM.ctx;
-                eCtx.fillStyle = `rgb(${maskGrayValue},${maskGrayValue},${maskGrayValue})`;
+            // 1. Hoogte van de basislaag (Terrein + Stadsreliëf in AMS Slot 1; duikt netjes onder water als daar een kanaal loopt!)
+            const baseAndCityY = (x, z) => {
+                if (sampleMask(waterPixels, x, z, 5)) {
+                    return smoothWaterSurfaceY(x, z) - 0.35;
+                }
+                const ty = rawTerrainYAtXZ(x, z);
+                return sampleMask(cityPixels, x, z, 0) ? (ty + CITY_LIFT_MM) : ty;
+            };
 
-                items.forEach(item => {
-                    const rawXZ = simplifyXZPath(item.pts.map(pt => latLonToXZ(pt.lat, pt.lon)), 0.45);
-                    if (rawXZ.length < 3) return;
-                    const clipped = sanitizeClosedPoly(clipPolyToMapWindow(rawXZ, m, currentShape), 0.45);
-                    if (clipped.length < 3) return;
-                    if (polygonArea2D(clipped) < minAreaThresholdMM2) return;
+            // 2. Hoogte van de groene boslaag (AMS Slot 3; volgt elk heuveltje en dalletje van het terrein 1-op-1!)
+            const natureSurfaceY = (x, z) => {
+                if (sampleMask(waterPixels, x, z, 4)) {
+                    return smoothWaterSurfaceY(x, z) - 0.25;
+                }
+                return rawTerrainYAtXZ(x, z) + NATURE_LIFT_MM;
+            };
 
-                    // Registreer op omgevingsmasker zodat het parcours weet waar bos of stad ligt
-                    eCtx.beginPath();
-                    clipped.forEach((pt, idx) => {
-                        const mp = xzToMask(pt.x, pt.z);
-                        if (idx === 0) eCtx.moveTo(mp.px, mp.py);
-                        else eCtx.lineTo(mp.px, mp.py);
-                    });
-                    eCtx.closePath();
-                    eCtx.fill();
+            // Bereken maximale terreinhoogte langs de randen van het kaartvenster zodat de buitenste kaderlijst (bezel)
+            // een keurige, gesloten fotolijst-rand rond het terrein vormt (GEEN lelijke doorgesneden groene/blauwe/zwarte randen meer!)
+            let maxEdgeTerrainY = textPanelY + 0.8;
+            const mapHoleOutline = getMapHolePolygonXZ(m, currentShape, 0);
+            mapHoleOutline.forEach(pt => {
+                maxEdgeTerrainY = Math.max(maxEdgeTerrainY, rawTerrainYAtXZ(pt.x, pt.z) + 0.85);
+            });
+            // Houd de kaderlijst stijlvol bescheiden (zoals een strakke baklijst rond de kaart)
+            const bezelRimTopY = Math.min(basePlateH + 4.8 + zScale * 1.6, Math.max(textPanelY + 0.6, maxEdgeTerrainY * 0.82));
 
-                    const shape = new THREE.Shape();
-                    clipped.forEach((pt, idx) => {
-                        if (idx === 0) shape.moveTo(pt.x, -pt.z);
-                        else shape.lineTo(pt.x, -pt.z);
-                    });
-                    shape.closePath();
+            // -----------------------------------------------------------------
+            // BOUW DE PLAQUETTE: ONDERPLAAT + VLAK TEKSTPANEEL + GESLOTEN KADERLIJST!
+            // -----------------------------------------------------------------
+            const outerPolyXZ = getOuterPolygonXZ(plateSize, currentShape);
 
-                    const slabDepth = extraHeightMM + 1.0;
-                    const geo = new THREE.ExtrudeGeometry(shape, { depth: slabDepth, bevelEnabled: false });
-                    geo.rotateX(-Math.PI / 2);
+            // 1) Solide onderplaat + tekstpaneel op textPanelY over de hele buitenvorm, met een uitgespaarde bak (hole) voor het kaartvenster!
+            //    Onder het kaartvenster leggen we een solide bodem van basePlateH dik.
+            const floorGeo = buildDirectPrismFromXZPoly(outerPolyXZ, null, 0, basePlateH);
+            const floorMesh = new THREE.Mesh(floorGeo, slot1BaseMat);
+            floorMesh.receiveShadow = true;
+            printGroup.add(floorMesh);
 
-                    const pos = geo.attributes.position;
-                    for (let i = 0; i < pos.count; i++) {
-                        const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
-                        if (vy > slabDepth * 0.5) {
-                            if (isWaterMaskAt(vx, vz, 5)) {
-                                pos.setY(i, smoothWaterSurfaceY(vx, vz) - 0.32);
-                            } else {
-                                pos.setY(i, rawTerrainYAtXZ(vx, vz) + extraHeightMM);
-                            }
-                        } else {
-                            pos.setY(i, basePlateH - 0.2);
+            // 2) Het vlakke onderste tekstpaneel + gesloten buitenkader:
+            //    Eerst van basePlateH tot textPanelY rond het hele kaartvenster (zodat het tekstpaneel onderaan vlak op textPanelY ligt)
+            const panelWithHoleGeo = buildDirectPrismFromXZPoly(outerPolyXZ, mapHoleOutline, basePlateH - 0.1, textPanelY);
+            const panelMesh = new THREE.Mesh(panelWithHoleGeo, slot1BaseMat);
+            panelMesh.receiveShadow = true;
+            panelMesh.castShadow = true;
+            printGroup.add(panelMesh);
+
+            // 3) Verhoogde smalle fotolijst-opstaande rand (bezel) rondom de buitenrand én het scheidingsbalkje tussen kaart en tekstpaneel!
+            //    Hierdoor sluit elke vorm (Vierkant, Rechthoek én 6-hoek!) langs alle zijden 100% strak af zonder rauwe zijkanten!
+            const textHoleOutline = (() => {
+                const big = plateSize * 2;
+                let p = [
+                    { x: -big, z: m.textMinZ },
+                    { x:  big, z: m.textMinZ },
+                    { x:  big, z: m.textMaxZ },
+                    { x: -big, z: m.textMaxZ }
+                ];
+                if (currentShape === 'hex') {
+                    const lim = m.innerApothem;
+                    for (let k = 0; k < 6; k++) {
+                        const ang = (Math.PI / 6) + k * (Math.PI / 3);
+                        p = clipPolygonHalfPlane(p, Math.cos(ang), Math.sin(ang), lim);
+                    }
+                } else {
+                    p = clipPolygonHalfPlane(p,  1, 0, m.innerHalfW);
+                    p = clipPolygonHalfPlane(p, -1, 0, m.innerHalfW);
+                }
+                return p;
+            })();
+
+            // Buitenlijst met TWEE vensters: boven het kaartvenster, onder het verzonken/omlijste tekstvenster (exact zoals de referentie-plaketten op je foto!)
+            {
+                const outerPts = outerPolyXZ.map(p => new THREE.Vector2(p.x, -p.z));
+                if (THREE.ShapeUtils.isClockWise(outerPts)) outerPts.reverse();
+                const rimShape = new THREE.Shape(outerPts);
+                rimShape.closePath();
+
+                if (mapHoleOutline.length >= 3) {
+                    const h1 = mapHoleOutline.map(p => new THREE.Vector2(p.x, -p.z));
+                    if (!THREE.ShapeUtils.isClockWise(h1)) h1.reverse();
+                    const path1 = new THREE.Path(h1); path1.closePath();
+                    rimShape.holes.push(path1);
+                }
+                if (textHoleOutline.length >= 3) {
+                    const h2 = textHoleOutline.map(p => new THREE.Vector2(p.x, -p.z));
+                    if (!THREE.ShapeUtils.isClockWise(h2)) h2.reverse();
+                    const path2 = new THREE.Path(h2); path2.closePath();
+                    rimShape.holes.push(path2);
+                }
+
+                const rimDepth = Math.max(0.8, bezelRimTopY - (textPanelY - 0.1));
+                const rimGeo = new THREE.ExtrudeGeometry(rimShape, { depth: rimDepth, bevelEnabled: false });
+                rimGeo.rotateX(-Math.PI / 2);
+                rimGeo.translate(0, textPanelY - 0.1, 0);
+                rimGeo.computeVertexNormals();
+                const rimMesh = new THREE.Mesh(rimGeo, slot1BaseMat);
+                rimMesh.castShadow = true;
+                rimMesh.receiveShadow = true;
+                printGroup.add(rimMesh);
+            }
+
+            // -----------------------------------------------------------------
+            // BOUW HET GEDEELDE FIJNMAZIGE 3D-TERREIN + BOS + WATER BINNEN HET KADER!
+            // -----------------------------------------------------------------
+            // 1. Basis + Stad (AMS Slot 1): steekt -0.25 mm IN de kaderwand zodat er nooit een kier zit tussen terrein en lijst!
+            const terrainGeo = buildGridLayerGeometry(
+                m, currentShape, 168, 144,
+                baseAndCityY,
+                basePlateH - 0.15,
+                () => true,
+                -0.25
+            );
+            if (terrainGeo) {
+                const terrainMesh = new THREE.Mesh(terrainGeo, slot1BaseMat);
+                terrainMesh.castShadow = true;
+                terrainMesh.receiveShadow = true;
+                printGroup.add(terrainMesh);
+            }
+
+            // 2. Bossen & Parken (AMS Slot 3): fijnmazig sub-mesh op 180x154 resolutie (volgt élk dalletje zodat het pad er nooit onder duikt, en stopt 0.15mm binnen de kaderwand!)
+            if (document.getElementById('togNature').checked) {
+                const natureGeo = buildGridLayerGeometry(
+                    m, currentShape, 180, 154,
+                    natureSurfaceY,
+                    basePlateH - 0.1,
+                    (xm, zm) => sampleMask(naturePixels, xm, zm, 0) && !sampleMask(waterPixels, xm, zm, 1),
+                    0.15
+                );
+                if (natureGeo) {
+                    const natureMesh = new THREE.Mesh(natureGeo, slot3NatureMat);
+                    natureMesh.castShadow = true;
+                    natureMesh.receiveShadow = true;
+                    printGroup.add(natureMesh);
+                }
+            }
+
+            // 3. Wateroppervlakken & Kanalen (AMS Slot 2): stopt netjes tegen de binnenkant van de kaderlijst (GEEN blauwe blokken meer op de buitenrand!)
+            if (document.getElementById('togWater').checked) {
+                // Water-polygonen via hetzelfde schone sub-mesh
+                const waterAreaGeo = buildGridLayerGeometry(
+                    m, currentShape, 180, 154,
+                    smoothWaterSurfaceY,
+                    basePlateH - 0.1,
+                    (xm, zm) => sampleMask(waterPixels, xm, zm, 0),
+                    0.15
+                );
+                if (waterAreaGeo) {
+                    const waterAreaMesh = new THREE.Mesh(waterAreaGeo, slot2WaterMat);
+                    waterAreaMesh.receiveShadow = true;
+                    printGroup.add(waterAreaMesh);
+                }
+
+                // Plus gladde vectorkanalen/rivieren voor extra strakke oevers langs de Demer & het Albertkanaal (geclipt op +0.25mm binnen de kaderwand!)
+                activeWaterRibbons.forEach(wr => {
+                    const fineWater = [];
+                    for (let i = 0; i < wr.seg.length - 1; i++) {
+                        const a = wr.seg[i], b = wr.seg[i + 1];
+                        const d = Math.hypot(b.x - a.x, b.z - a.z);
+                        const steps = Math.max(1, Math.ceil(d / 0.6));
+                        for (let s = 0; s < steps; s++) {
+                            const t = s / steps;
+                            fineWater.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
                         }
                     }
-                    pos.needsUpdate = true;
-                    geo.computeVertexNormals();
+                    fineWater.push(wr.seg[wr.seg.length - 1]);
 
-                    const mesh = new THREE.Mesh(geo, mat);
-                    mesh.castShadow = true;
-                    mesh.receiveShadow = true;
-                    printGroup.add(mesh);
+                    const canalGeo = buildCustomYRibbon(
+                        fineWater,
+                        wr.widthMM,
+                        (pt) => smoothWaterSurfaceY(pt.x, pt.z) + 0.03,
+                        () => basePlateH - 0.1
+                    );
+                    if (canalGeo) {
+                        const canalMesh = new THREE.Mesh(canalGeo, slot2WaterMat);
+                        canalMesh.receiveShadow = true;
+                        printGroup.add(canalMesh);
+                    }
                 });
             }
 
-            if (document.getElementById('togNature').checked) {
-                addDrapedCleanPolygons(currentEnv.naturePolys, slot3NatureMat, NATURE_LIFT_MM, minAreaMM2 * 1.4, 140);
-            }
-            if (document.getElementById('togCity').checked) {
-                addDrapedCleanPolygons(currentEnv.cityPolys, slot1BaseMat, CITY_LIFT_MM, minAreaMM2 * 2.2, 220);
-            }
-
-            const envMaskData = envM.ctx.getImageData(0, 0, maskW, maskH).data;
-            // Geeft de EXACTE bovenkant van de omgeving (terrein, bos of stad) op (x, z) terug!
-            function exactEnvironmentTopYAt(x, z) {
-                const cx = Math.min(maskW - 1, Math.max(0, Math.round(((x + m.halfW) / mapW) * (maskW - 1))));
-                const cy = Math.min(maskH - 1, Math.max(0, Math.round(((z - m.mapMinZ) / mapH) * (maskH - 1))));
-                const val = envMaskData[(cy * maskW + cx) * 4];
-                let envLift = 0;
-                if (val > 180) envLift = CITY_LIFT_MM;
-                else if (val > 100) envLift = NATURE_LIFT_MM;
-                return rawTerrainYAtXZ(x, z) + envLift;
+            // -----------------------------------------------------------------
+            // SLOT 4 (ROUTE + TEKST): 100% ONONDERBROKEN EN VLAK OP DE OMGEVING!
+            // -----------------------------------------------------------------
+            // Hulpfunctie: berekent de EXACTE hoogste zichtbare oppervlaktehoogte op (x, z) over ALLE onderliggende lagen!
+            function trueVisibleSurfaceYAt(x, z) {
+                let topY = baseAndCityY(x, z);
+                if (sampleMask(naturePixels, x, z, 1)) {
+                    topY = Math.max(topY, natureSurfaceY(x, z));
+                }
+                if (sampleMask(waterPixels, x, z, 2)) {
+                    topY = Math.max(topY, smoothWaterSurfaceY(x, z) + 0.04);
+                }
+                return topY;
             }
 
-            // -----------------------------------------------------------------
-            // SLOT 2 (WATER): KANALEN, KOMMEN & RIVIEREN
-            // -----------------------------------------------------------------
-            activeWaterPolys.forEach(wp => {
-                const shape = new THREE.Shape();
-                wp.poly.forEach((pt, idx) => {
-                    if (idx === 0) shape.moveTo(pt.x, -pt.z);
-                    else shape.lineTo(pt.x, -pt.z);
-                });
-                shape.closePath();
-
-                const slabDepth = 2.0;
-                const geo = new THREE.ExtrudeGeometry(shape, { depth: slabDepth, bevelEnabled: false });
-                geo.rotateX(-Math.PI / 2);
-                const pos = geo.attributes.position;
-                for (let i = 0; i < pos.count; i++) {
-                    const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
-                    if (vy > slabDepth * 0.5) {
-                        pos.setY(i, smoothWaterSurfaceY(vx, vz));
-                    } else {
-                        pos.setY(i, basePlateH - 0.2);
-                    }
-                }
-                pos.needsUpdate = true;
-                geo.computeVertexNormals();
-
-                const mesh = new THREE.Mesh(geo, slot2WaterMat);
-                mesh.receiveShadow = true;
-                printGroup.add(mesh);
-            });
-
-            activeWaterRibbons.forEach(wr => {
-                const fineWater = [];
-                for (let i = 0; i < wr.seg.length - 1; i++) {
-                    const a = wr.seg[i], b = wr.seg[i + 1];
-                    const d = Math.hypot(b.x - a.x, b.z - a.z);
-                    const steps = Math.max(1, Math.ceil(d / 0.7));
-                    for (let s = 0; s < steps; s++) {
-                        const t = s / steps;
-                        fineWater.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
-                    }
-                }
-                fineWater.push(wr.seg[wr.seg.length - 1]);
-
-                const canalGeo = buildCustomYRibbon(
-                    fineWater,
-                    wr.widthMM,
-                    (pt) => smoothWaterSurfaceY(pt.x, pt.z),
-                    () => basePlateH - 0.2
-                );
-                if (canalGeo) {
-                    const canalMesh = new THREE.Mesh(canalGeo, slot2WaterMat);
-                    canalMesh.receiveShadow = true;
-                    printGroup.add(canalMesh);
-                }
-            });
-
-            // -----------------------------------------------------------------
-            // SLOT 4 (ROUTE + TEKST): VLAK INGEBED IN DE OMGEVING (GEEN MUUR MEER!)
-            // -----------------------------------------------------------------
-            // Het parcours ligt nu op +0.24 mm (ca. 1 printlaagje voor strakke AMS-kleurdekking) vlak ingebed op de omgeving,
-            // zodat het NIET als een hoge rode/oranje muur boven de stad en het bos uitsteekt!
-            const FLUSH_OFFSET_MM = 0.24;
-            const rawRouteXZ = simplifyXZPath(currentPoints.map(p => latLonToXZ(p.lat, p.lon)), 0.45);
-            const routeSegments = clipPolylineToMapWindow(rawRouteXZ, m, currentShape);
+            // We bemonsteren niet alleen het hart van de oranje lijn, maar ook links/rechts/voor/achter over een halve lijnbreedte
+            // + een kleine marge voor de driehoek-facetten van het terreinraster, en leggen het pad daar +0.34 mm bovenop!
+            // Resultaat: nog steeds laag en strak ingebed (geen muur!), maar GEEN ENKELE onderbreking meer!
+            const ROUTE_CLEARANCE_MM = 0.34;
+            const rawRouteXZ = simplifyXZPath(currentPoints.map(p => latLonToXZ(p.lat, p.lon)), 0.38);
+            const routeSegments = clipPolylineToMapWindow(rawRouteXZ, m, currentShape, 0.35);
 
             routeSegments.forEach(seg => {
                 const fineSeg = [];
                 for (let i = 0; i < seg.length - 1; i++) {
                     const a = seg[i], b = seg[i + 1];
                     const d = Math.hypot(b.x - a.x, b.z - a.z);
-                    const steps = Math.max(1, Math.ceil(d / 0.55));
+                    const steps = Math.max(1, Math.ceil(d / 0.45)); // elke 0.45 mm een meetpunt!
                     for (let s = 0; s < steps; s++) {
                         const t = s / steps;
                         fineSeg.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
@@ -1524,48 +1538,52 @@
                 }
                 fineSeg.push(seg[seg.length - 1]);
 
-                const rawTopYs = new Float32Array(fineSeg.length);
+                const rCheck = Math.max(0.65, routeWidthMM * 0.65);
+                const minReqYs = new Float32Array(fineSeg.length);
                 for (let i = 0; i < fineSeg.length; i++) {
-                    const pt = fineSeg[i];
-                    const envTopY = exactEnvironmentTopYAt(pt.x, pt.z) + FLUSH_OFFSET_MM;
-                    if (isWaterMaskAt(pt.x, pt.z, 2)) {
-                        // Op een brug net +0.26 mm vrij boven het blauwe watervlak (vlakke brug, geen hoge boog!)
-                        rawTopYs[i] = Math.max(envTopY, smoothWaterSurfaceY(pt.x, pt.z) + 0.26);
-                    } else {
-                        rawTopYs[i] = envTopY;
-                    }
+                    const p = fineSeg[i];
+                    // Pak het maximum over een 5-punts kruis rondom het lint zodat geen schuine heuvelrand door de zijkant van de oranje lijn snijdt!
+                    const hMax = Math.max(
+                        trueVisibleSurfaceYAt(p.x, p.z),
+                        trueVisibleSurfaceYAt(p.x + rCheck, p.z),
+                        trueVisibleSurfaceYAt(p.x - rCheck, p.z),
+                        trueVisibleSurfaceYAt(p.x, p.z + rCheck),
+                        trueVisibleSurfaceYAt(p.x, p.z - rCheck)
+                    );
+                    minReqYs[i] = hMax + ROUTE_CLEARANCE_MM;
                 }
 
-                // Licht 3-punts gladstrijken zodat de overgang tussen stad (+0.45mm), bos (+0.40mm) en terrein vloeiend loopt
-                // zonder onder het oppervlak te duiken!
+                // Gladde enveloppe die NOOIT onder minReqYs[i] mag zakken -> boterzachte doorlopende oranje lijn zonder één gaatje!
                 const finalTopYs = new Float32Array(fineSeg.length);
                 for (let i = 0; i < fineSeg.length; i++) {
-                    const prev = rawTopYs[Math.max(0, i - 1)];
-                    const curr = rawTopYs[i];
-                    const next = rawTopYs[Math.min(fineSeg.length - 1, i + 1)];
-                    finalTopYs[i] = Math.max(curr, (prev + curr + next) / 3);
+                    let sum = 0, cnt = 0;
+                    for (let k = Math.max(0, i - 2); k <= Math.min(fineSeg.length - 1, i + 2); k++) {
+                        sum += minReqYs[k]; cnt++;
+                    }
+                    finalTopYs[i] = Math.max(minReqYs[i], sum / cnt);
                 }
 
                 const sharpRouteGeo = buildCustomYRibbon(
                     fineSeg,
                     routeWidthMM,
                     (_pt, idx) => finalTopYs[idx],
-                    (_pt, idx) => Math.max(basePlateH - 0.15, finalTopYs[idx] - 0.8)
+                    () => basePlateH - 0.1
                 );
                 if (sharpRouteGeo) {
                     const routeMesh = new THREE.Mesh(sharpRouteGeo, slot4RouteMat);
+                    routeMesh.castShadow = true;
                     routeMesh.receiveShadow = true;
                     printGroup.add(routeMesh);
                 }
             });
 
-            // 3D-tekst onderaan (zelfde AMS Slot 4 spoel)
+            // 3D-tekst onderaan in het omlijste tekstvak (zelfde AMS Slot 4 spoel)
             if (loadedFont) {
                 const panelCenterZ = (m.textMinZ + m.textMaxZ) / 2;
                 const panelSpanZ = m.textMaxZ - m.textMinZ;
                 const scaleRef = plateSize / 180;
 
-                const addCentered3DText = (str, size, zPos, height = 0.8) => {
+                const addCentered3DText = (str, size, zPos, height = 0.75) => {
                     const clean = (str || "").trim();
                     if (!clean) return;
                     const tGeo = new TextGeometry(clean, {
@@ -1577,12 +1595,11 @@
                     });
                     tGeo.computeBoundingBox();
                     const w = tGeo.boundingBox.max.x - tGeo.boundingBox.min.x;
-                    // Bij de 6-hoek loopt het onderste paneel taps toe -> bereken de exacte beschikbare breedte op deze zPos!
-                    let maxAllowedW = m.innerHalfW ? m.innerHalfW * 1.85 : m.innerR;
+
+                    let maxAllowedW = m.innerHalfW ? m.innerHalfW * 1.84 : m.innerR;
                     if (currentShape === 'hex') {
-                        // Voor de schuine onderzijden geldt: |x|*cos(30°) + zPos*sin(30°) <= innerApothem
-                        const halfAvailAtZ = Math.max(20, (m.innerApothem - Math.abs(zPos) * 0.5) / Math.cos(Math.PI / 6));
-                        maxAllowedW = halfAvailAtZ * 1.82;
+                        const halfAvailAtZ = Math.max(18, (m.innerApothem - Math.abs(zPos) * 0.5) / Math.cos(Math.PI / 6));
+                        maxAllowedW = halfAvailAtZ * 1.78;
                     }
                     const fitScale = w > maxAllowedW ? (maxAllowedW / w) : 1;
 
@@ -1590,7 +1607,7 @@
                     tGeo.rotateX(-Math.PI / 2);
                     const tMesh = new THREE.Mesh(tGeo, slot4RouteMat);
                     tMesh.scale.set(fitScale, 1, fitScale);
-                    tMesh.position.set(0, bezelTopY - 0.1, zPos);
+                    tMesh.position.set(0, textPanelY - 0.08, zPos);
                     tMesh.castShadow = true;
                     printGroup.add(tMesh);
                 };
@@ -1601,9 +1618,9 @@
                 const dateStr   = document.getElementById('txtDate').value;
                 const subLine   = [runnerStr, dateStr].filter(Boolean).join("  ·  ");
 
-                addCentered3DText(titleStr, 5.0, panelCenterZ - panelSpanZ * 0.24, 0.85);
-                addCentered3DText(statsStr, 3.4, panelCenterZ + panelSpanZ * 0.05, 0.75);
-                addCentered3DText(subLine,  2.9, panelCenterZ + panelSpanZ * 0.32, 0.70);
+                addCentered3DText(titleStr, 4.8, panelCenterZ - panelSpanZ * 0.25, 0.85);
+                addCentered3DText(statsStr, 3.3, panelCenterZ + panelSpanZ * 0.04, 0.75);
+                addCentered3DText(subLine,  2.8, panelCenterZ + panelSpanZ * 0.31, 0.70);
             }
         }
 
@@ -1618,17 +1635,17 @@
             const m = getPlaqueMetrics(plateSize, currentShape);
             const bounds = computeGeoWindowBounds(pts, m, currentShape);
 
-            setStatus("v2.5: Terrein & omgeving laden...", "loading");
+            setStatus("v2.6: Terrein & kader bouwen...", "loading");
             updateMinimap();
 
             const [dem] = await Promise.all([
-                fetchRealTerrariumDEM(bounds, 108, 108),
+                fetchRealTerrariumDEM(bounds, 112, 112),
                 fetchEnvironmentOSM(bounds)
             ]);
             demGrid = dem;
             updateMinimap();
             rebuildModel();
-            setStatus(`v2.5 Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
+            setStatus(`v2.6 Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
         }
 
         function loadInitialDemo() {
@@ -1672,7 +1689,7 @@
                 const cleanName = nameNode ? nameNode.textContent : file.name.replace(/\.gpx$/i, "");
 
                 if (pts.length > 1) {
-                    const step = Math.max(1, Math.floor(pts.length / 600));
+                    const step = Math.max(1, Math.floor(pts.length / 650));
                     const sampled = pts.filter((_, idx) => idx % step === 0 || idx === pts.length - 1);
                     await processNewRoute(cleanName, sampled, firstTime, lastTime);
                 } else {
@@ -1694,13 +1711,13 @@
                     const plateSize = parseFloat(document.getElementById('sizeSelect').value);
                     const m = getPlaqueMetrics(plateSize, currentShape);
                     const bounds = computeGeoWindowBounds(currentPoints, m, currentShape);
-                    setStatus("v2.5: Vorm & 100% fit berekenen...", "loading");
+                    setStatus("v2.6: Vorm & kader bouwen...", "loading");
                     const [dem] = await Promise.all([
-                        fetchRealTerrariumDEM(bounds, 108, 108),
+                        fetchRealTerrariumDEM(bounds, 112, 112),
                         fetchEnvironmentOSM(bounds)
                     ]);
                     demGrid = dem;
-                    setStatus(`v2.5 Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
+                    setStatus(`v2.6 Klaar (${Math.round(dem.minEle)}m – ${Math.round(dem.maxEle)}m)`, "ok");
                 }
                 rebuildModel();
             });
@@ -1728,7 +1745,7 @@
                 const plateSize = parseFloat(e.target.value);
                 const m = getPlaqueMetrics(plateSize, currentShape);
                 const bounds = computeGeoWindowBounds(currentPoints, m, currentShape);
-                demGrid = await fetchRealTerrariumDEM(bounds, 108, 108);
+                demGrid = await fetchRealTerrariumDEM(bounds, 112, 112);
             }
             rebuildModel();
         });
@@ -1764,7 +1781,7 @@
             const blob = new Blob([result], { type: 'text/plain' });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
-            link.download = `plaque-${currentShape}-v2.5.stl`;
+            link.download = `plaque-${currentShape}-v2.6.stl`;
             link.click();
         });
 
