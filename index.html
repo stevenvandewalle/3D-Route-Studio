@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Route Plaque Studio v3.6.1</title>
+    <title>3D Route Plaque Studio v3.6.2</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { display: flex; height: 100vh; background: #0f172a; color: #f8fafc; overflow: hidden; }
@@ -78,8 +78,8 @@
 <body>
     <aside id="sidebar">
         <div>
-            <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="pill">v3.6.1</span></div>
-            <p class="sub">Geclipt water &amp; groen · Strakke 3D-tekst &amp; icoontjes · Max 4 AMS-kleuren</p>
+            <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="pill">v3.6.2</span></div>
+            <p class="sub">Hogere DEM-resolutie · Gesloten randen · Werkend filter · Max 4 AMS-kleuren</p>
         </div>
 
         <div class="group">
@@ -101,7 +101,7 @@
                 <div><span>Formaat</span><select id="sizeSelect"><option value="150">15 cm</option><option value="180" selected>18 cm</option><option value="220">22 cm</option></select></div>
                 <div><span>Hoogte <strong id="heightVal">1.2x</strong></span><input type="range" id="heightSlider" min="0.3" max="4.0" step="0.1" value="1.2"></div>
                 <div><span>Route <strong id="widthVal">1.2 mm</strong></span><input type="range" id="widthSlider" min="0.6" max="2.2" step="0.1" value="1.2"></div>
-                <div><span>Filter <strong id="filterVal">Strak</strong></span><input type="range" id="filterSlider" min="1" max="18" step="1" value="7"></div>
+                <div><span>Filter <strong id="filterVal">Strak (7)</strong></span><input type="range" id="filterSlider" min="1" max="24" step="1" value="7"></div>
             </div>
         </div>
 
@@ -147,7 +147,7 @@
                 <input type="text" id="txtTitle" class="full" value="MORNING RUN">
                 <input type="text" id="txtDist" value="20.96 KM">
                 <input type="text" id="txtTime" value="01:44:46">
-                <input type="text" id="txtElev" class="full" value="+34 M">
+                <input type="text" id="txtElev" class="full" value="34 M">
                 <input type="text" id="txtRunner" value="S. VANDEWALLE">
                 <input type="text" id="txtDate" value="11 OKTOBER 2026">
             </div>
@@ -184,7 +184,7 @@
         const sun = new THREE.DirectionalLight(0xfffaf0, 1.35); sun.position.set(-150, 230, -140); scene.add(sun);
         const root = new THREE.Group(); scene.add(root);
 
-        const matBase   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.78, flatShading: true });
+        const matBase   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.78, flatShading: false });
         const matWater  = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25, flatShading: true });
         const matNature = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.76, flatShading: true });
         const matRoute  = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.32, flatShading: true });
@@ -205,6 +205,8 @@
 
         const badge = document.getElementById('badge');
         const setBadge = (t, cls = '') => { badge.textContent = t; badge.className = cls; };
+
+        const normalizeElevText = (val) => val.replace(/^\+\s*/, '').trim();
 
         async function fetchTimeout(url, opts = {}, ms = 6000) {
             const ctrl = new AbortController();
@@ -233,7 +235,8 @@
                     img.src = `https://elevation-tiles-prod.s3.amazonaws.com/terrarium/${z}/${tx}/${ty}.png`;
                 });
             }));
-            const cols = 64, rows = 64, values = new Float32Array(cols * rows);
+
+            const cols = 128, rows = 128, raw = new Float32Array(cols * rows);
             let minEle = Infinity, maxEle = -Infinity;
             for (let r = 0; r < rows; r++) {
                 const lat = bounds.maxLat - (r / (rows - 1)) * (bounds.maxLat - bounds.minLat);
@@ -242,10 +245,29 @@
                     const px = lonLatToTile(lon, lat, z), tx = Math.floor(px.x / 256), ty = Math.floor(px.y / 256);
                     const data = tiles[`${tx}_${ty}`];
                     let ele = 0;
-                    if (data) { const i = (Math.min(255, Math.max(0, Math.floor(px.y - ty * 256))) * 256 + Math.min(255, Math.max(0, Math.floor(px.x - tx * 256)))) * 4; ele = (data[i] * 256 + data[i + 1] + data[i + 2] / 256) - 32768; }
-                    if (ele < -500 || Number.isNaN(ele)) ele = 0;
-                    values[r * cols + c] = ele;
-                    if (ele < minEle) minEle = ele; if (ele > maxEle) maxEle = ele;
+                    if (data) {
+                        const lx = Math.min(255, Math.max(0, Math.floor(px.x - tx * 256)));
+                        const ly = Math.min(255, Math.max(0, Math.floor(px.y - ty * 256)));
+                        const i = (ly * 256 + lx) * 4;
+                        ele = (data[i] * 256 + data[i + 1] + data[i + 2] / 256) - 32768;
+                    }
+                    raw[r * cols + c] = (ele < -500 || Number.isNaN(ele)) ? 0 : ele;
+                }
+            }
+
+            // Licht 3x3 smoothing tegen blokkerige satelliet-driehoekjes
+            const values = new Float32Array(cols * rows);
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    let sum = 0, cnt = 0;
+                    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                        const nr = r + dr, nc = c + dc;
+                        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) { sum += raw[nr * cols + nc]; cnt++; }
+                    }
+                    const v = sum / cnt;
+                    values[r * cols + c] = v;
+                    if (v < minEle) minEle = v;
+                    if (v > maxEle) maxEle = v;
                 }
             }
             return { cols, rows, values, minEle: Number.isFinite(minEle) ? minEle : 0, maxEle: Number.isFinite(maxEle) ? maxEle : 30, ...bounds };
@@ -281,19 +303,18 @@
             return { minLat: Math.min(...lats) - padLat, maxLat: Math.max(...lats) + padLat, minLon: Math.min(...lons) - padLon, maxLon: Math.max(...lons) + padLon };
         }
 
+        function polyAreaXZ(pts) {
+            let a = 0;
+            for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j][0] + pts[i][0]) * (pts[j][1] - pts[i][1]);
+            return Math.abs(a) * 0.5;
+        }
+
         function clipLatLonLine(pts, bounds) {
-            const out = [];
-            let seg = [];
+            const out = []; let seg = [];
             for (const [lat, lon] of pts) {
                 const inside = lat >= bounds.minLat && lat <= bounds.maxLat && lon >= bounds.minLon && lon <= bounds.maxLon;
-                if (inside) {
-                    seg.push([lat, lon]);
-                } else if (seg.length > 1) {
-                    out.push(seg);
-                    seg = [];
-                } else {
-                    seg = [];
-                }
+                if (inside) seg.push([lat, lon]);
+                else { if (seg.length > 1) out.push(seg); seg = []; }
             }
             if (seg.length > 1) out.push(seg);
             return out;
@@ -310,13 +331,62 @@
             root.add(new THREE.Mesh(geo, mat));
         }
 
+        function addClosedTerrainBlock(mapW, mapD, mapCenterZ, yAt, bottomY, mat) {
+            const segX = 120, segZ = 96;
+            const geo = new THREE.PlaneGeometry(mapW, mapD, segX, segZ);
+            geo.rotateX(-Math.PI / 2);
+            const pos = geo.attributes.position;
+            const topY = new Float32Array(pos.count);
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i), z = pos.getZ(i) + mapCenterZ;
+                const y = yAt(x, z);
+                topY[i] = y;
+                pos.setXYZ(i, x, y, z);
+            }
+            geo.computeVertexNormals();
+            root.add(new THREE.Mesh(geo, mat));
+
+            // Gesloten zijkanten + bodem rond het reliëfblok
+            const wallPos = [], wallIdx = [];
+            const pushQuad = (a, b, c, d) => {
+                const base = wallPos.length / 3;
+                wallPos.push(...a, ...b, ...c, ...d);
+                wallIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+            };
+            const rowStride = segX + 1;
+            const xAt = (ix) => -mapW / 2 + (ix / segX) * mapW;
+            const zAt = (iz) => mapCenterZ - mapD / 2 + (iz / segZ) * mapD;
+
+            for (let ix = 0; ix < segX; ix++) {
+                pushQuad([xAt(ix), bottomY, zAt(0)], [xAt(ix), topY[ix], zAt(0)], [xAt(ix + 1), topY[ix + 1], zAt(0)], [xAt(ix + 1), bottomY, zAt(0)]);
+                const rLast = segZ * rowStride;
+                pushQuad([xAt(ix + 1), bottomY, zAt(segZ)], [xAt(ix + 1), topY[rLast + ix + 1], zAt(segZ)], [xAt(ix), topY[rLast + ix], zAt(segZ)], [xAt(ix), bottomY, zAt(segZ)]);
+            }
+            for (let iz = 0; iz < segZ; iz++) {
+                const i0 = iz * rowStride, i1 = (iz + 1) * rowStride;
+                pushQuad([xAt(0), bottomY, zAt(iz + 1)], [xAt(0), topY[i1], zAt(iz + 1)], [xAt(0), topY[i0], zAt(iz)], [xAt(0), bottomY, zAt(iz)]);
+                pushQuad([xAt(segX), bottomY, zAt(iz)], [xAt(segX), topY[i0 + segX], zAt(iz)], [xAt(segX), topY[i1 + segX], zAt(iz + 1)], [xAt(segX), bottomY, zAt(iz + 1)]);
+            }
+            pushQuad([-mapW / 2, bottomY, mapCenterZ - mapD / 2], [mapW / 2, bottomY, mapCenterZ - mapD / 2], [mapW / 2, bottomY, mapCenterZ + mapD / 2], [-mapW / 2, bottomY, mapCenterZ + mapD / 2]);
+
+            const wallGeo = new THREE.BufferGeometry();
+            wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(wallPos, 3));
+            wallGeo.setIndex(wallIdx);
+            wallGeo.computeVertexNormals();
+            root.add(new THREE.Mesh(wallGeo, mat));
+        }
+
         function addIcon(kind, cx, z, size, y, mat) {
             const r = size * 0.5;
             if (kind === 'dist') {
                 addShapePrism([[cx-r*.7,z-r*.18],[cx+r*.35,z-r*.18],[cx+r*.35,z-r*.55],[cx+r*.95,z],[cx+r*.35,z+r*.55],[cx+r*.35,z+r*.18],[cx-r*.7,z+r*.18]], y, y + 0.7, mat);
             } else if (kind === 'time') {
-                const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.65, r * 0.16, 8, 18), mat);
-                ring.rotation.x = Math.PI / 2; ring.position.set(cx, y + 0.55, z); root.add(ring);
+                // Klok-icoon: buitenring + uur- en minuutwijzer
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.62, r * 0.14, 10, 24), mat);
+                ring.rotation.x = Math.PI / 2; ring.position.set(cx, y + 0.45, z); root.add(ring);
+                addShapePrism([[cx-r*.08,z-r*.42],[cx+r*.08,z-r*.42],[cx+r*.08,z+r*.05],[cx-r*.08,z+r*.05]], y, y + 0.75, mat);
+                addShapePrism([[cx-r*.05,z-r*.05],[cx+r*.36,z-r*.05],[cx+r*.36,z+r*.11],[cx-r*.05,z+r*.11]], y, y + 0.75, mat);
             } else {
                 addShapePrism([[cx-r*.9,z+r*.68],[cx-r*.15,z-r*.72],[cx+r*.25,z-r*.05],[cx+r*.5,z-r*.35],[cx+r*.92,z+r*.68]], y, y + 0.7, mat);
             }
@@ -348,14 +418,17 @@
             if (!state.dem) return;
             const size = state.sizeMm * 0.78, depth = state.shape === 'rect' ? size * 0.72 : size;
             const mapW = size - 8, mapD = depth * 0.56, mapCenterZ = -depth * 0.14;
-            const mapMinX = -mapW / 2, mapMaxX = mapW / 2;
-            const mapMinZ = mapCenterZ - mapD / 2, mapMaxZ = mapCenterZ + mapD / 2;
+            const mapMinX = -mapW / 2, mapMaxX = mapW / 2, mapMinZ = mapCenterZ - mapD / 2, mapMaxZ = mapCenterZ + mapD / 2;
             const span = Math.max(25, state.dem.maxEle - state.dem.minEle);
 
             const yAt = (x, z) => {
                 const u = Math.min(1, Math.max(0, x / mapW + 0.5)) * (state.dem.cols - 1);
                 const v = Math.min(1, Math.max(0, (z - mapCenterZ) / mapD + 0.5)) * (state.dem.rows - 1);
-                return 4.6 + Math.max(0, (state.dem.values[Math.floor(v) * state.dem.cols + Math.floor(u)] - state.dem.minEle) / span) * 11 * state.heightScale;
+                const c0 = Math.floor(u), c1 = Math.min(state.dem.cols - 1, c0 + 1), r0 = Math.floor(v), r1 = Math.min(state.dem.rows - 1, r0 + 1);
+                const tu = u - c0, tv = v - r0;
+                const ele = (state.dem.values[r0 * state.dem.cols + c0] * (1 - tu) + state.dem.values[r0 * state.dem.cols + c1] * tu) * (1 - tv) +
+                            (state.dem.values[r1 * state.dem.cols + c0] * (1 - tu) + state.dem.values[r1 * state.dem.cols + c1] * tu) * tv;
+                return 4.6 + Math.max(0, (ele - state.dem.minEle) / span) * 11 * state.heightScale;
             };
 
             if (state.shape === 'hex') {
@@ -365,54 +438,51 @@
                 addShapePrism([[-size/2,-depth/2],[size/2,-depth/2],[size/2,depth/2],[-size/2,depth/2]], 0, 4.6, matBase);
             }
 
-            const tGeo = new THREE.PlaneGeometry(mapW, mapD, 56, 44); tGeo.rotateX(-Math.PI / 2);
-            const pos = tGeo.attributes.position;
-            for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i) + mapCenterZ; pos.setXYZ(i, x, yAt(x, z), z); }
-            tGeo.computeVertexNormals(); root.add(new THREE.Mesh(tGeo, matBase));
+            addClosedTerrainBlock(mapW, mapD, mapCenterZ, yAt, 4.4, matBase);
 
             const clampXZ = (x, z) => [Math.min(mapMaxX, Math.max(mapMinX, x)), Math.min(mapMaxZ, Math.max(mapMinZ, z))];
             const toXZ = (lat, lon) => clampXZ(
                 ((lon - state.dem.minLon) / (state.dem.maxLon - state.dem.minLon) - 0.5) * mapW,
                 mapCenterZ + ((state.dem.maxLat - lat) / (state.dem.maxLat - state.dem.minLat) - 0.5) * mapD
             );
-
             const clipPoly = (pts) => pts.map(([la, lo]) => toXZ(la, lo)).filter(([x, z]) => x >= mapMinX && x <= mapMaxX && z >= mapMinZ && z <= mapMaxZ);
 
+            // Filter-schuif heeft direct effect op minimaal polygoonoppervlak (in mm²)
+            const minAreaMm2 = state.minArea * 1.6;
+
             if (document.getElementById('togNature').checked) {
-                state.env.naturePolys.slice(0, 60).forEach(pts => {
+                state.env.naturePolys.slice(0, 120).forEach(pts => {
                     const poly = clipPoly(pts);
-                    if (poly.length >= 3) addShapePrism(poly, 4.4, Math.max(5.1, yAt(poly[0][0], poly[0][1]) + 0.25), matNature);
+                    if (poly.length >= 3 && polyAreaXZ(poly) >= minAreaMm2) addShapePrism(poly, 4.4, Math.max(5.1, yAt(poly[0][0], poly[0][1]) + 0.25), matNature);
                 });
             }
             if (document.getElementById('togCity').checked) {
-                state.env.cityPolys.slice(0, 60).forEach(pts => {
+                state.env.cityPolys.slice(0, 120).forEach(pts => {
                     const poly = clipPoly(pts);
-                    if (poly.length >= 3) addShapePrism(poly, 4.4, Math.max(4.95, yAt(poly[0][0], poly[0][1]) + 0.12), matBase);
+                    if (poly.length >= 3 && polyAreaXZ(poly) >= minAreaMm2 * 1.4) addShapePrism(poly, 4.4, Math.max(4.95, yAt(poly[0][0], poly[0][1]) + 0.12), matBase);
                 });
             }
             if (document.getElementById('togWater').checked) {
-                state.env.waterPolys.slice(0, 40).forEach(pts => {
+                state.env.waterPolys.slice(0, 80).forEach(pts => {
                     const poly = clipPoly(pts);
-                    if (poly.length >= 3) addShapePrism(poly, 4.4, Math.max(4.9, yAt(poly[0][0], poly[0][1]) - 0.05), matWater);
+                    if (poly.length >= 3 && polyAreaXZ(poly) >= minAreaMm2 * 0.5) addShapePrism(poly, 4.4, Math.max(4.9, yAt(poly[0][0], poly[0][1]) - 0.05), matWater);
                 });
-                state.env.waterLines.slice(0, 60).forEach(pts => {
+                state.env.waterLines.slice(0, 90).forEach(pts => {
                     clipLatLonLine(pts, state.dem).forEach(seg => {
-                        const v3 = seg.map(([la, lo]) => {
-                            const [x, z] = toXZ(la, lo);
-                            return new THREE.Vector3(x, Math.max(4.9, yAt(x, z) - 0.08), z);
-                        });
+                        const v3 = seg.map(([la, lo]) => { const [x, z] = toXZ(la, lo); return new THREE.Vector3(x, Math.max(4.9, yAt(x, z) - 0.08), z); });
                         if (v3.length > 1) root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v3), Math.min(80, v3.length * 2), 0.9, 5, false), matWater));
                     });
                 });
             }
 
             const routeV3 = state.points.map(([la, lo]) => { const [x, z] = toXZ(la, lo); return new THREE.Vector3(x, yAt(x, z) + 0.7, z); });
-            root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(routeV3), Math.min(260, routeV3.length * 2), state.routeWidthMm * 0.5, 6, false), matRoute));
+            root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(routeV3), Math.min(320, routeV3.length * 2), state.routeWidthMm * 0.5, 6, false), matRoute));
 
             const textZ = mapMaxZ + (depth - mapD) * 0.42;
             const textMaxW = mapW * 0.92;
             addText(document.getElementById('txtTitle').value, 4.4, 0, textZ - 6.5, textMaxW, matRoute, null);
-            const stats = [['dist', txtDist.value], ['time', txtTime.value], ['elev', txtElev.value]].filter(([, v]) => v.trim());
+            const elevClean = normalizeElevText(document.getElementById('txtElev').value);
+            const stats = [['dist', txtDist.value], ['time', txtTime.value], ['elev', elevClean]].filter(([, v]) => v.trim());
             const stepX = stats.length > 1 ? (textMaxW * 0.68) / (stats.length - 1) : 0;
             stats.forEach(([k, v], i) => {
                 const xPos = stats.length === 1 ? 0 : -(textMaxW * 0.34) + i * stepX;
@@ -429,10 +499,10 @@
                 size_mm: state.sizeMm,
                 height_scale: state.heightScale,
                 route_width_mm: state.routeWidthMm,
-                min_area_mm2: state.minArea,
+                min_area_mm2: state.minArea * 1.6,
                 layers: { water: togWater.checked, nature: togNature.checked, city: togCity.checked },
                 colors: { base: '#' + matBase.color.getHexString(), water: '#' + matWater.color.getHexString(), nature: '#' + matNature.color.getHexString(), route: '#' + matRoute.color.getHexString() },
-                text: { title: txtTitle.value, distance: txtDist.value, time: txtTime.value, elevation: txtElev.value, runner: txtRunner.value, date: txtDate.value, icons_always_on: true }
+                text: { title: txtTitle.value, distance: txtDist.value, time: txtTime.value, elevation: normalizeElevText(txtElev.value), runner: txtRunner.value, date: txtDate.value, icons_always_on: true }
             };
             window.RoutePlaqueRecipe = payload;
             window.parent?.postMessage({ type: 'ROUTE_PLAQUE_RECIPE', payload }, '*');
@@ -476,10 +546,11 @@
         sizeSelect.addEventListener('change', e => { state.sizeMm = +e.target.value; rebuild(); });
         heightSlider.addEventListener('input', e => { state.heightScale = +e.target.value; heightVal.textContent = state.heightScale.toFixed(1) + 'x'; rebuild(); });
         widthSlider.addEventListener('input', e => { state.routeWidthMm = +e.target.value; widthVal.textContent = state.routeWidthMm.toFixed(1) + ' mm'; rebuild(); });
-        filterSlider.addEventListener('input', e => { state.minArea = +e.target.value; filterVal.textContent = state.minArea <= 3 ? 'Fijn' : (state.minArea <= 10 ? 'Strak' : 'Grof'); rebuild(); });
-        ['togWater','togNature','togCity','txtTitle','txtDist','txtTime','txtElev','txtRunner','txtDate'].forEach(id => document.getElementById(id).addEventListener('input', rebuild));
+        filterSlider.addEventListener('input', e => { state.minArea = +e.target.value; filterVal.textContent = `${state.minArea <= 3 ? 'Fijn' : (state.minArea <= 10 ? 'Strak' : 'Grof')} (${state.minArea})`; rebuild(); });
+        txtElev.addEventListener('input', () => { txtElev.value = normalizeElevText(txtElev.value); rebuild(); });
+        ['togWater','togNature','togCity','txtTitle','txtDist','txtTime','txtRunner','txtDate'].forEach(id => document.getElementById(id).addEventListener('input', rebuild));
         recipeBtn.addEventListener('click', sendRecipe);
-        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.1.png'; a.click(); });
+        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.2.png'; a.click(); });
 
         window.addEventListener('resize', () => { camera.aspect = viewer.clientWidth / viewer.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(viewer.clientWidth, viewer.clientHeight); });
         (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
