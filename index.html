@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Route Plaque Studio v3.6.7</title>
+    <title>3D Route Plaque Studio v3.6.8</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { display: flex; height: 100vh; background: #0f172a; color: #f8fafc; overflow: hidden; }
@@ -114,8 +114,8 @@
 <body>
     <aside id="sidebar">
         <div>
-            <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="pill">v3.6.7</span></div>
-            <p class="sub">Duidelijke kleurvinkjes · Echte beweegtijd uit GPX (max. 4 spoelen)</p>
+            <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="pill">v3.6.8</span></div>
+            <p class="sub">2,5 mm achterplaat · Hoogte standaard 1.0x (max. 4 spoelen)</p>
         </div>
 
         <div class="group">
@@ -135,7 +135,7 @@
         <div class="group">
             <div class="slider-duo">
                 <div><span>Formaat</span><select id="sizeSelect"><option value="150">15 cm</option><option value="180" selected>18 cm</option><option value="220">22 cm</option></select></div>
-                <div><span>Hoogte <strong id="heightVal">1.2x</strong></span><input type="range" id="heightSlider" min="0.3" max="4.0" step="0.1" value="1.2"></div>
+                <div><span>Hoogte <strong id="heightVal">1.0x</strong></span><input type="range" id="heightSlider" min="0.3" max="4.0" step="0.1" value="1.0"></div>
                 <div><span>Route <strong id="widthVal">1.1 mm</strong></span><input type="range" id="widthSlider" min="0.6" max="2.2" step="0.1" value="1.1"></div>
                 <div><span>Filter <strong id="filterVal">Strak (5)</strong></span><input type="range" id="filterSlider" min="1" max="24" step="1" value="5"></div>
             </div>
@@ -220,6 +220,8 @@
             text:   'oranje'
         };
 
+        const BASE_THICKNESS_MM = 2.5;
+
         const selectedColorByPart = { ...DEFAULT_PART_COLORS };
         const getColorObj = (id) => PLA_COLORS.find(c => c.id === id) || PLA_COLORS[0];
 
@@ -251,7 +253,7 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         viewer.appendChild(renderer.domElement);
         const controls = new OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true; controls.target.set(0, 4, 0);
+        controls.enableDamping = true; controls.target.set(0, 2.5, 0);
         document.getElementById('topBtn').addEventListener('click', () => { camera.position.set(0, 310, 0.01); controls.update(); });
 
         scene.add(new THREE.AmbientLight(0xffffff, 0.62));
@@ -356,7 +358,7 @@
         new FontLoader().load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', f => { font = f; rebuild(); });
 
         const state = {
-            shape: 'square', sizeMm: 180, heightScale: 1.2, routeWidthMm: 1.1, minArea: 5,
+            shape: 'square', sizeMm: 180, heightScale: 1.0, routeWidthMm: 1.1, minArea: 5,
             gpxName: 'demo-route.gpx',
             hasGpxEle: true,
             points: [
@@ -537,10 +539,6 @@
             return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
         }
 
-        // Berekent echte beweegtijd (moving time) zoals Strava/Garmin:
-        // - filtert lange pauzes (>30s stilstand) en stilstand (<0.5 m/s) eruit
-        // - valt netjes terug op elapsed time als het een grof gesamplede track is
-        // - geeft null terug als de GPX helemaal geen <time>-stempels bevat (bijv. een geplande route)
         function computeAccurateDuration(rawPtsWithTime) {
             let validTimestamps = 0;
             for (const p of rawPtsWithTime) {
@@ -562,11 +560,9 @@
                     if (dtSec > 0) {
                         const distM = haversineKm(prev[0], prev[1], curr[0], curr[1]) * 1000;
                         const speedMps = distM / dtSec;
-                        // Tel interval mee als er bewogen wordt (>= 0.45 m/s ~ 1.6 km/u) en het geen grote pauze-sprong (> 120s zonder evenredige afstand) is
                         if (dtSec <= 120 && speedMps >= 0.45) {
                             movingMs += (curr[3] - prev[3]);
                         } else if (dtSec > 120 && speedMps >= 1.2) {
-                            // Grove GPS-intervallen tijdens beweging wel gewoon meetellen
                             movingMs += (curr[3] - prev[3]);
                         }
                     }
@@ -1073,7 +1069,7 @@
             }
         }
 
-        function addText(str, size, xCenter, z, maxW, mat, iconKind = null) {
+        function addText(str, size, xCenter, z, maxW, mat, plaqueTopY, iconKind = null) {
             if (!font || !str.trim()) return;
             const shapes = font.generateShapes(str.trim(), size);
             let minX = Infinity, maxX = -Infinity;
@@ -1083,12 +1079,13 @@
             const scale = (w + iconW) > maxW ? maxW / (w + iconW) : 1;
             const totalW = (w + iconW) * scale;
             const startX = xCenter - totalW / 2;
-            if (iconKind) addIcon(iconKind, startX + iconW * scale * 0.45, z, size * scale, 4.5, mat);
+            const baseTextY = plaqueTopY - 0.1;
+            if (iconKind) addIcon(iconKind, startX + iconW * scale * 0.45, z, size * scale, baseTextY, mat);
             shapes.forEach(sh => {
                 const g = new THREE.ExtrudeGeometry(sh, { depth: 0.65, bevelEnabled: false });
                 g.rotateX(-Math.PI / 2);
                 const sx = startX + iconW * scale + (0 - minX) * scale;
-                g.translate(sx, 4.5, z + size * 0.35 * scale);
+                g.translate(sx, baseTextY, z + size * 0.35 * scale);
                 g.scale(scale, 1, scale);
                 root.add(new THREE.Mesh(g, mat));
             });
@@ -1099,7 +1096,8 @@
             if (!state.dem) return;
 
             const m = getLayoutMetrics(state.sizeMm, state.shape);
-            const plaqueTopY = 4.6;
+            const plaqueTopY = BASE_THICKNESS_MM; // 2.5 mm achterplaat
+            const embedBottomY = plaqueTopY - 0.15;
             const span = Math.max(35, state.dem.maxEle - state.dem.minEle);
 
             const yAt = (x, z) => {
@@ -1128,7 +1126,7 @@
                 return Math.max(surfBuf[r0 * bW + c0], surfBuf[r0 * bW + c1], surfBuf[r1 * bW + c0], surfBuf[r1 * bW + c1]);
             };
 
-            // 1. Onderplaat
+            // 1. Onderplaat (2,5 mm dik)
             if (m.shape === 'hex') {
                 addShapePrism(Array.from({ length: 6 }, (_, i) => [m.outerR * Math.cos(i * Math.PI / 3), m.outerR * Math.sin(i * Math.PI / 3)]), 0, plaqueTopY, mats.base);
             } else {
@@ -1164,23 +1162,23 @@
 
             if (document.getElementById('togCity').checked) {
                 prepareClippedPolys(state.env.cityPolys, minAreaMm2 * 1.3).forEach(({ clipped }) =>
-                    addDrapedPolygon(clipped, yAt, 0.34, 4.45, mats.city, surfBuf, bW, bH, m)
+                    addDrapedPolygon(clipped, yAt, 0.34, embedBottomY, mats.city, surfBuf, bW, bH, m)
                 );
             }
             if (document.getElementById('togNature').checked) {
                 prepareClippedPolys(state.env.naturePolys, minAreaMm2).forEach(({ clipped }) =>
-                    addDrapedPolygon(clipped, yAt, 0.38, 4.45, mats.nature, surfBuf, bW, bH, m)
+                    addDrapedPolygon(clipped, yAt, 0.38, embedBottomY, mats.nature, surfBuf, bW, bH, m)
                 );
             }
             if (document.getElementById('togWater').checked) {
                 prepareClippedPolys(state.env.waterPolys, minAreaMm2 * 0.5).forEach(({ clipped }) =>
-                    addDrapedPolygon(clipped, yAt, 0.42, 4.45, mats.water, surfBuf, bW, bH, m)
+                    addDrapedPolygon(clipped, yAt, 0.42, embedBottomY, mats.water, surfBuf, bW, bH, m)
                 );
                 state.env.waterLines.forEach(pts => {
                     clipPolylineToMapShape(pts.map(([la, lo]) => rawToXZ(la, lo)), m, INSET + 0.6).forEach(seg => {
-                        const wGeo = buildFlushRibbonGeometry(seg, 1.5, (pt) => yAt(pt[0], pt[1]) + 0.42, 4.45);
+                        const wGeo = buildFlushRibbonGeometry(seg, 1.5, (pt) => yAt(pt[0], pt[1]) + 0.42, embedBottomY);
                         if (wGeo) {
-                            stampTopMeshToSurfaceBuf(wGeo, surfBuf, bW, bH, m, 4.55);
+                            stampTopMeshToSurfaceBuf(wGeo, surfBuf, bW, bH, m, embedBottomY + 0.1);
                             root.add(new THREE.Mesh(wGeo, mats.water));
                         }
                     });
@@ -1209,11 +1207,11 @@
                     const a = rawYs[Math.max(0, i - 1)], b = rawYs[i], c = rawYs[Math.min(seg.length - 1, i + 1)];
                     smoothYs[i] = Math.max(b, (a + b + c) / 3);
                 }
-                const rGeo = buildFlushRibbonGeometry(seg, state.routeWidthMm, (_pt, idx) => smoothYs[idx], 4.45);
+                const rGeo = buildFlushRibbonGeometry(seg, state.routeWidthMm, (_pt, idx) => smoothYs[idx], embedBottomY);
                 if (rGeo) root.add(new THREE.Mesh(rGeo, mats.route));
             });
 
-            // 5. Tekst & 3D-icoontjes
+            // 5. Tekst & 3D-icoontjes op de 2,5 mm plaat
             const frameSpanZ = m.textMaxZ - m.textMinZ;
             const zTitle = m.textMinZ + frameSpanZ * 0.25;
             const zStats = m.textMinZ + frameSpanZ * 0.54;
@@ -1228,7 +1226,7 @@
             };
 
             const sFactor = state.sizeMm / 180;
-            addText(document.getElementById('txtTitle').value, 3.9 * sFactor, 0, zTitle, availWidthAtZ(zTitle), mats.text, null);
+            addText(document.getElementById('txtTitle').value, 3.9 * sFactor, 0, zTitle, availWidthAtZ(zTitle), mats.text, plaqueTopY, null);
 
             const elevClean = normalizeElevText(document.getElementById('txtElev').value);
             const stats = [['dist', txtDist.value], ['time', txtTime.value], ['elev', elevClean]].filter(([, v]) => v.trim());
@@ -1236,10 +1234,10 @@
             const colW = statsW / Math.max(1, stats.length);
             stats.forEach(([k, v], i) => {
                 const xPos = -statsW * 0.5 + (i + 0.5) * colW;
-                addText(v, 2.45 * sFactor, xPos, zStats, colW * 0.90, mats.text, k);
+                addText(v, 2.45 * sFactor, xPos, zStats, colW * 0.90, mats.text, plaqueTopY, k);
             });
 
-            addText([txtRunner.value, txtDate.value].filter(Boolean).join('  ·  '), 2.25 * sFactor, 0, zSub, availWidthAtZ(zSub), mats.text, null);
+            addText([txtRunner.value, txtDate.value].filter(Boolean).join('  ·  '), 2.25 * sFactor, 0, zSub, availWidthAtZ(zSub), mats.text, plaqueTopY, null);
         }
 
         function sendRecipe() {
@@ -1251,10 +1249,11 @@
             }));
 
             const payload = {
-                schema: 'route-plaque-recipe/v1.3',
+                schema: 'route-plaque-recipe/v1.4',
                 gpx_filename: state.gpxName,
                 shape: state.shape,
                 size_mm: state.sizeMm,
+                base_thickness_mm: BASE_THICKNESS_MM,
                 height_scale: state.heightScale,
                 route_width_mm: state.routeWidthMm,
                 route_flush_surface: true,
@@ -1300,7 +1299,6 @@
             setBadge('Klaar', 'ok');
         }
 
-        // Namespace-onafhankelijke XML helper voor alle soorten Strava / Garmin / Komoot GPX-bestanden
         function getChildTextByLocalName(parentEl, localName) {
             for (let i = 0; i < parentEl.children.length; i++) {
                 const ch = parentEl.children[i];
@@ -1316,7 +1314,6 @@
             const r = new FileReader();
             r.onload = async ev => {
                 const xml = new DOMParser().parseFromString(ev.target.result, 'text/xml');
-                // Ondersteunt zowel activiteiten (<trkpt>) als geplande routes (<rtept>), ongeacht XML-namespaces
                 let ptNodes = Array.from(xml.getElementsByTagNameNS('*', 'trkpt'));
                 if (!ptNodes.length) ptNodes = Array.from(xml.getElementsByTagName('trkpt'));
                 if (!ptNodes.length) ptNodes = Array.from(xml.getElementsByTagNameNS('*', 'rtept'));
@@ -1344,7 +1341,6 @@
                     rawWithTime.push([lat, lon, Number.isNaN(ele) ? 0 : ele, ts]);
                 }
 
-                // Fallback datum uit <metadata><time> als een geplande route geen punt-tijden heeft
                 if (!firstDate) {
                     const metaTime = xml.querySelector('metadata > time')?.textContent;
                     if (metaTime) {
@@ -1361,7 +1357,6 @@
                     const elevInfo = computeAccurateElevationGain(rawWithTime);
                     state.hasGpxEle = elevInfo.hasEle;
 
-                    // Naam uit <trk><name>, <rte><name> of <metadata><name>, anders bestandsnaam
                     const trkName = xml.querySelector('trk > name')?.textContent ||
                                     xml.querySelector('rte > name')?.textContent ||
                                     xml.querySelector('metadata > name')?.textContent ||
@@ -1371,7 +1366,6 @@
                     txtDist.value = `${distKm.toFixed(2)} KM`;
                     if (elevInfo.hasEle) txtElev.value = `${elevInfo.gainM} M`;
 
-                    // Bereken echte beweegtijd uit GPX, of maak het tijdveld leeg als de GPX geen timestamps bevat!
                     const computedDuration = computeAccurateDuration(rawWithTime);
                     txtTime.value = computedDuration || '';
                     txtTime.placeholder = computedDuration ? 'Tijd' : 'Geen tijd in GPX (zelf invullen mag)';
@@ -1410,7 +1404,7 @@
         ['txtTitle','txtDist','txtTime','txtRunner','txtDate'].forEach(id => document.getElementById(id).addEventListener('input', rebuild));
 
         recipeBtn.addEventListener('click', sendRecipe);
-        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.7.png'; a.click(); });
+        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.8.png'; a.click(); });
 
         window.addEventListener('resize', () => { camera.aspect = viewer.clientWidth / viewer.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(viewer.clientWidth, viewer.clientHeight); });
 
