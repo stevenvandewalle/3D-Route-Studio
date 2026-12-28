@@ -66,7 +66,6 @@
         .part-label { color: #e2e8f0; font-weight: 500; white-space: nowrap; }
         .swatches { display: flex; gap: 6px; align-items: center; }
 
-        /* HOOG-CONTRAST KLEURSELECTIE MET VINKJE + DUBBELE WIT/DONKERE RING */
         .swatch {
             width: 22px; height: 22px; border-radius: 50%;
             border: 1.5px solid #475569;
@@ -115,12 +114,12 @@
     <aside id="sidebar">
         <div>
             <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="pill">v3.6.9</span></div>
-            <p class="sub">2,5 mm achterplaat · Hoogte standaard 1.0x (max. 4 spoelen)</p>
+            <p class="sub">2,5 mm achterplaat · Hoogte 1.0x · Universele GPX in recipe.json</p>
         </div>
 
         <div class="group">
             <label><span>1. GPX-bestand</span><span id="badge">Laden...</span></label>
-            <input type="file" id="gpxInput" accept=".gpx">
+            <input type="file" id="gpxInput" accept=".gpx,.xml,application/gpx+xml,text/xml">
         </div>
 
         <div class="group">
@@ -189,9 +188,6 @@
         import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
         import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 
-        // =====================================================================
-        // BESCHIKBARE PLA-KLEUREN (MET CONTRAST-VINKJE PER KLEUR)
-        // =====================================================================
         const PLA_COLORS = [
             { id: 'wit',    label: 'Wit',    hex: '#f4f3ef', lightBg: true },
             { id: 'nude',   label: 'Nude',   hex: '#dfc8b2', lightBg: true },
@@ -221,7 +217,6 @@
         };
 
         const BASE_THICKNESS_MM = 2.5;
-
         const selectedColorByPart = { ...DEFAULT_PART_COLORS };
         const getColorObj = (id) => PLA_COLORS.find(c => c.id === id) || PLA_COLORS[0];
 
@@ -241,9 +236,6 @@
             return set;
         }
 
-        // =====================================================================
-        // THREE.JS SCENE & MATERIALEN
-        // =====================================================================
         const viewer = document.getElementById('viewer');
         const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0f172a);
         const camera = new THREE.PerspectiveCamera(40, viewer.clientWidth / viewer.clientHeight, 1, 2500);
@@ -357,14 +349,17 @@
         let font = null;
         new FontLoader().load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', f => { font = f; rebuild(); });
 
+        const demoPoints = [
+            [50.931,5.338,39],[50.940,5.346,44],[50.946,5.368,35],[50.950,5.398,37],
+            [50.954,5.426,41],[50.961,5.442,46],[50.954,5.451,44],[50.941,5.432,45],[50.936,5.366,38]
+        ];
+
         const state = {
             shape: 'square', sizeMm: 180, heightScale: 1.0, routeWidthMm: 1.1, minArea: 5,
             gpxName: 'demo-route.gpx',
             hasGpxEle: true,
-            points: [
-                [50.931,5.338,39],[50.940,5.346,44],[50.946,5.368,35],[50.950,5.398,37],
-                [50.954,5.426,41],[50.961,5.442,46],[50.954,5.451,44],[50.941,5.432,45],[50.936,5.366,38]
-            ],
+            points: demoPoints,
+            rawPoints: demoPoints,
             env: { waterPolys: [], waterLines: [], naturePolys: [], cityPolys: [] },
             dem: null,
             lastOsmBounds: null
@@ -374,9 +369,6 @@
         const setBadge = (t, cls = '') => { badge.textContent = t; badge.className = cls; };
         const normalizeElevText = (val) => val.replace(/^\+\s*/, '').trim();
 
-        // =====================================================================
-        // PLAQUETTE-LAYOUT & CLIPPING VOOR VIERKANT, RECHTHOEK ÉN 6-HOEK
-        // =====================================================================
         function getLayoutMetrics(sizeMm, shape) {
             const scale = 0.78;
             const plateW = sizeMm * scale;
@@ -390,14 +382,10 @@
                 const splitZ = innerAp * 0.36;
                 return {
                     shape, outerR, outerAp, innerR, innerAp, border,
-                    halfW: innerR,
-                    mapMinZ: -innerAp,
-                    mapMaxZ: splitZ,
-                    mapW: innerR * 2,
-                    mapD: splitZ - (-innerAp),
+                    halfW: innerR, mapMinZ: -innerAp, mapMaxZ: splitZ,
+                    mapW: innerR * 2, mapD: splitZ - (-innerAp),
                     mapCenterZ: (-innerAp + splitZ) * 0.5,
-                    textMinZ: splitZ + 2.2,
-                    textMaxZ: innerAp - 1.4
+                    textMinZ: splitZ + 2.2, textMaxZ: innerAp - 1.4
                 };
             }
 
@@ -408,14 +396,10 @@
             const splitZ = -outerHalfD + (outerHalfD * 2) * 0.58;
             return {
                 shape, outerHalfW, outerHalfD, innerHalfW, innerHalfD, border,
-                halfW: innerHalfW,
-                mapMinZ: -innerHalfD,
-                mapMaxZ: splitZ,
-                mapW: innerHalfW * 2,
-                mapD: splitZ - (-innerHalfD),
+                halfW: innerHalfW, mapMinZ: -innerHalfD, mapMaxZ: splitZ,
+                mapW: innerHalfW * 2, mapD: splitZ - (-innerHalfD),
                 mapCenterZ: (-innerHalfD + splitZ) * 0.5,
-                textMinZ: splitZ + 2.2,
-                textMaxZ: innerHalfD - 1.2
+                textMinZ: splitZ + 2.2, textMaxZ: innerHalfD - 1.2
             };
         }
 
@@ -436,12 +420,8 @@
         }
 
         function clipPolyToMapShape(ptsXZ, m, inset = 0) {
-            let p = ptsXZ;
-            p = clipHalfPlane(p, 0, -1, -(m.mapMinZ + inset));
+            let p = clipHalfPlane(clipHalfPlane(ptsXZ, 0, -1, -(m.mapMinZ + inset)), 0, 1, m.mapMaxZ - inset);
             if (p.length < 3) return [];
-            p = clipHalfPlane(p, 0,  1,  (m.mapMaxZ - inset));
-            if (p.length < 3) return [];
-
             if (m.shape === 'hex') {
                 const lim = m.innerAp - inset;
                 for (let k = 0; k < 6; k++) {
@@ -451,9 +431,7 @@
                 }
             } else {
                 const lim = m.innerHalfW - inset;
-                p = clipHalfPlane(p,  1, 0, lim);
-                if (p.length < 3) return [];
-                p = clipHalfPlane(p, -1, 0, lim);
+                p = clipHalfPlane(clipHalfPlane(p, 1, 0, lim), -1, 0, lim);
             }
             return p.length >= 3 ? p : [];
         }
@@ -472,13 +450,11 @@
         }
 
         function getMapOutlinePolygon(m, inset = 0) {
-            const big = 500;
-            return clipPolyToMapShape([[-big, -big], [big, -big], [big, big], [-big, big]], m, inset);
+            return clipPolyToMapShape([[-500, -500], [500, -500], [500, 500], [-500, 500]], m, inset);
         }
 
         function getTextFramePolygon(m, inset = 0) {
-            const big = 500;
-            let p = [[-big, m.textMinZ + inset], [big, m.textMinZ + inset], [big, m.textMaxZ - inset], [-big, m.textMaxZ - inset]];
+            let p = [[-500, m.textMinZ + inset], [500, m.textMinZ + inset], [500, m.textMaxZ - inset], [-500, m.textMaxZ - inset]];
             if (m.shape === 'hex') {
                 const lim = m.innerAp - inset;
                 for (let k = 0; k < 6; k++) {
@@ -488,8 +464,7 @@
                 }
             } else {
                 const lim = m.innerHalfW - inset;
-                p = clipHalfPlane(p,  1, 0, lim);
-                p = clipHalfPlane(p, -1, 0, lim);
+                p = clipHalfPlane(clipHalfPlane(p, 1, 0, lim), -1, 0, lim);
             }
             return p;
         }
@@ -499,32 +474,22 @@
             const dense = [];
             for (let i = 0; i < ptsXZ.length - 1; i++) {
                 const a = ptsXZ[i], b = ptsXZ[i + 1];
-                const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
-                const steps = Math.max(1, Math.ceil(dist / 0.55));
+                const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.55));
                 for (let s = 0; s < steps; s++) {
                     const t = s / steps;
                     dense.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
                 }
             }
             dense.push(ptsXZ[ptsXZ.length - 1]);
-
-            const segs = [];
-            let curr = [];
+            const segs = []; let curr = [];
             for (const pt of dense) {
-                if (isPointInMapShape(pt[0], pt[1], m, inset)) {
-                    curr.push(pt);
-                } else {
-                    if (curr.length >= 2) segs.push(curr);
-                    curr = [];
-                }
+                if (isPointInMapShape(pt[0], pt[1], m, inset)) curr.push(pt);
+                else { if (curr.length >= 2) segs.push(curr); curr = []; }
             }
             if (curr.length >= 2) segs.push(curr);
             return segs;
         }
 
-        // =====================================================================
-        // HOOGTEMETERS, BEWEEGTIJD & BOUNDS
-        // =====================================================================
         function haversineKm(lat1, lon1, lat2, lon2) {
             const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
             const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
@@ -533,48 +498,35 @@
 
         function formatSecondsToHMS(totalSec) {
             const sec = Math.max(0, Math.round(totalSec));
-            const h = Math.floor(sec / 3600);
-            const m = Math.floor((sec % 3600) / 60);
-            const s = sec % 60;
+            const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
             return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
         }
 
         function computeAccurateDuration(rawPtsWithTime) {
             let validTimestamps = 0;
-            for (const p of rawPtsWithTime) {
-                if (p[3] !== null) validTimestamps++;
-            }
+            for (const p of rawPtsWithTime) if (p[3] !== null) validTimestamps++;
             if (validTimestamps < 2) return null;
 
-            let firstTs = null, lastTs = null;
-            let movingMs = 0;
-            let prev = null;
-
+            let firstTs = null, lastTs = null, movingMs = 0, prev = null;
             for (const curr of rawPtsWithTime) {
                 if (curr[3] === null) continue;
                 if (firstTs === null) firstTs = curr[3];
                 lastTs = curr[3];
-
                 if (prev !== null) {
                     const dtSec = (curr[3] - prev[3]) / 1000;
                     if (dtSec > 0) {
-                        const distM = haversineKm(prev[0], prev[1], curr[0], curr[1]) * 1000;
-                        const speedMps = distM / dtSec;
-                        if (dtSec <= 120 && speedMps >= 0.45) {
-                            movingMs += (curr[3] - prev[3]);
-                        } else if (dtSec > 120 && speedMps >= 1.2) {
+                        const speedMps = (haversineKm(prev[0], prev[1], curr[0], curr[1]) * 1000) / dtSec;
+                        if ((dtSec <= 120 && speedMps >= 0.45) || (dtSec > 120 && speedMps >= 1.2)) {
                             movingMs += (curr[3] - prev[3]);
                         }
                     }
                 }
                 prev = curr;
             }
-
             const elapsedSec = (lastTs - firstTs) / 1000;
             if (elapsedSec <= 0) return null;
             const movingSec = movingMs / 1000;
-            const chosenSec = movingSec > elapsedSec * 0.15 ? movingSec : elapsedSec;
-            return formatSecondsToHMS(chosenSec);
+            return formatSecondsToHMS(movingSec > elapsedSec * 0.15 ? movingSec : elapsedSec);
         }
 
         function computeAccurateElevationGain(rawPts) {
@@ -582,19 +534,17 @@
             for (const p of rawPts) if (Math.abs(p[2]) > 0.01) nonZeroCount++;
             if (nonZeroCount < rawPts.length * 0.2) return { gainM: null, hasEle: false };
 
-            const n = rawPts.length;
-            const smooth = new Float64Array(n);
+            const n = rawPts.length, smooth = new Float64Array(n);
             for (let i = 0; i < n; i++) {
                 let s = 0, c = 0;
                 for (let k = Math.max(0, i - 2); k <= Math.min(n - 1, i + 2); k++) { s += rawPts[k][2]; c++; }
                 smooth[i] = s / c;
             }
             let totalGain = 0, anchorEle = smooth[0];
-            const THRESHOLD_M = 1.5;
             for (let i = 1; i < n; i++) {
                 const diff = smooth[i] - anchorEle;
-                if (diff >= THRESHOLD_M) { totalGain += diff; anchorEle = smooth[i]; }
-                else if (diff <= -THRESHOLD_M) { anchorEle = smooth[i]; }
+                if (diff >= 1.5) { totalGain += diff; anchorEle = smooth[i]; }
+                else if (diff <= -1.5) { anchorEle = smooth[i]; }
             }
             return { gainM: Math.max(1, Math.round(totalGain)), hasEle: true };
         }
@@ -618,33 +568,23 @@
         function getBoundsForShape(pts, m) {
             let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
             for (const p of pts) {
-                if (p[0] < minLat) minLat = p[0];
-                if (p[0] > maxLat) maxLat = p[0];
-                if (p[1] < minLon) minLon = p[1];
-                if (p[1] > maxLon) maxLon = p[1];
+                if (p[0] < minLat) minLat = p[0]; if (p[0] > maxLat) maxLat = p[0];
+                if (p[1] < minLon) minLon = p[1]; if (p[1] > maxLon) maxLon = p[1];
             }
-            const midLat = (minLat + maxLat) * 0.5, midLon = (minLon + maxLon) * 0.5;
-            const cosLat = Math.cos(midLat * Math.PI / 180);
+            const midLat = (minLat + maxLat) * 0.5, midLon = (minLon + maxLon) * 0.5, cosLat = Math.cos(midLat * Math.PI / 180);
             const aspect = m.mapW / m.mapD;
-
-            let latSpan = Math.max(0.006, (maxLat - minLat) * 1.24);
-            let lonSpan = Math.max(0.008, (maxLon - minLon) * 1.24);
-
+            let latSpan = Math.max(0.006, (maxLat - minLat) * 1.24), lonSpan = Math.max(0.008, (maxLon - minLon) * 1.24);
             if ((lonSpan * cosLat) / latSpan > aspect) latSpan = (lonSpan * cosLat) / aspect;
             else lonSpan = (latSpan * aspect) / cosLat;
-
             if (m.shape === 'hex') {
                 let scale = 1.0;
                 const safeAp = m.innerAp * 0.90, safeHalfD = (m.mapD * 0.5) * 0.90;
                 for (const p of pts) {
-                    const dx = ((p[1] - midLon) / lonSpan) * m.mapW;
-                    const dz = ((midLat - p[0]) / latSpan) * m.mapD;
+                    const dx = ((p[1] - midLon) / lonSpan) * m.mapW, dz = ((midLat - p[0]) / latSpan) * m.mapD;
                     if (Math.abs(dz) > safeHalfD) scale = Math.max(scale, Math.abs(dz) / safeHalfD);
                     for (let k = 0; k < 6; k++) {
                         const ang = (Math.PI / 6) + k * (Math.PI / 3);
-                        const nx = Math.cos(ang), nz = Math.sin(ang);
-                        const avail = safeAp - m.mapCenterZ * nz;
-                        const proj = dx * nx + dz * nz;
+                        const avail = safeAp - m.mapCenterZ * Math.sin(ang), proj = dx * Math.cos(ang) + dz * Math.sin(ang);
                         if (avail > 0.5 && proj > avail) scale = Math.max(scale, proj / avail);
                     }
                 }
@@ -653,9 +593,6 @@
             return { minLat: midLat - latSpan * 0.5, maxLat: midLat + latSpan * 0.5, minLon: midLon - lonSpan * 0.5, maxLon: midLon + lonSpan * 0.5 };
         }
 
-        // =====================================================================
-        // DEM & OSM LADERS
-        // =====================================================================
         async function fetchTimeout(url, opts = {}, ms = 12000) {
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort(), ms);
@@ -695,7 +632,6 @@
                     img.src = `https://elevation-tiles-prod.s3.amazonaws.com/terrarium/${z}/${tx}/${ty}.png`;
                 });
             }));
-
             const cols = 128, rows = 128, raw = new Float32Array(cols * rows);
             let minEle = Infinity, maxEle = -Infinity;
             for (let r = 0; r < rows; r++) {
@@ -706,39 +642,29 @@
                     const data = tiles[`${tx}_${ty}`];
                     let ele = 0;
                     if (data) {
-                        const lx = Math.min(255, Math.max(0, Math.floor(px.x - tx * 256)));
-                        const ly = Math.min(255, Math.max(0, Math.floor(px.y - ty * 256)));
-                        const i = (ly * 256 + lx) * 4;
+                        const i = (Math.min(255, Math.max(0, Math.floor(px.y - ty * 256))) * 256 + Math.min(255, Math.max(0, Math.floor(px.x - tx * 256)))) * 4;
                         ele = (data[i] * 256 + data[i + 1] + data[i + 2] / 256) - 32768;
                     }
                     raw[r * cols + c] = (ele < -500 || Number.isNaN(ele)) ? 0 : ele;
                 }
             }
-
             const values = new Float32Array(cols * rows);
-            for (let r = 0; r < rows; r++) {
-                for (let c = 0; c < cols; c++) {
-                    let sum = 0, cnt = 0;
-                    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-                        const nr = r + dr, nc = c + dc;
-                        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) { sum += raw[nr * cols + nc]; cnt++; }
-                    }
-                    const v = sum / cnt; values[r * cols + c] = v;
-                    if (v < minEle) minEle = v; if (v > maxEle) maxEle = v;
+            for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+                let s = 0, cnt = 0;
+                for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                    const nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) { s += raw[nr * cols + nc]; cnt++; }
                 }
+                const v = s / cnt; values[r * cols + c] = v;
+                if (v < minEle) minEle = v; if (v > maxEle) maxEle = v;
             }
             return { cols, rows, values, minEle: Number.isFinite(minEle) ? minEle : 0, maxEle: Number.isFinite(maxEle) ? maxEle : 30, ...bounds };
         }
 
         function stitchRelationRings(members) {
             const segs = [];
-            (members || []).forEach(m => {
-                if (m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry && m.geometry.length >= 2) {
-                    segs.push(m.geometry.map(g => [g.lat, g.lon]));
-                }
-            });
-            const rings = [];
-            const same = (a, b) => Math.abs(a[0] - b[0]) < 3e-5 && Math.abs(a[1] - b[1]) < 3e-5;
+            (members || []).forEach(m => { if (m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry?.length >= 2) segs.push(m.geometry.map(g => [g.lat, g.lon])); });
+            const rings = [], same = (a, b) => Math.abs(a[0] - b[0]) < 3e-5 && Math.abs(a[1] - b[1]) < 3e-5;
             while (segs.length) {
                 let curr = segs.shift(), merged = true;
                 while (merged) {
@@ -757,27 +683,11 @@
         }
 
         async function loadOSM(bounds, force = false) {
-            if (!force && state.lastOsmBounds &&
-                bounds.minLat >= state.lastOsmBounds.minLat && bounds.maxLat <= state.lastOsmBounds.maxLat &&
-                bounds.minLon >= state.lastOsmBounds.minLon && bounds.maxLon <= state.lastOsmBounds.maxLon) {
-                return state.env;
-            }
+            if (!force && state.lastOsmBounds && bounds.minLat >= state.lastOsmBounds.minLat && bounds.maxLat <= state.lastOsmBounds.maxLat && bounds.minLon >= state.lastOsmBounds.minLon && bounds.maxLon <= state.lastOsmBounds.maxLon) return state.env;
             const padLat = (bounds.maxLat - bounds.minLat) * 0.15, padLon = (bounds.maxLon - bounds.minLon) * 0.15;
             const qBox = { minLat: bounds.minLat - padLat, maxLat: bounds.maxLat + padLat, minLon: bounds.minLon - padLon, maxLon: bounds.maxLon + padLon };
             const bbox = `${qBox.minLat},${qBox.minLon},${qBox.maxLat},${qBox.maxLon}`;
-            const q = `[out:json][timeout:14];(
-                way["natural"="water"](${bbox});
-                relation["natural"="water"](${bbox});
-                way["waterway"~"canal|river"](${bbox});
-                way["landuse"~"forest|meadow"](${bbox});
-                relation["landuse"="forest"](${bbox});
-                way["natural"="wood"](${bbox});
-                relation["natural"="wood"](${bbox});
-                way["leisure"~"park|nature_reserve"](${bbox});
-                way["landuse"~"residential|commercial|industrial|retail"](${bbox});
-                relation["landuse"~"residential|commercial|industrial"](${bbox});
-            );out body geom;`;
-
+            const q = `[out:json][timeout:14];(way["natural"="water"](${bbox});relation["natural"="water"](${bbox});way["waterway"~"canal|river"](${bbox});way["landuse"~"forest|meadow"](${bbox});relation["landuse"="forest"](${bbox});way["natural"="wood"](${bbox});relation["natural"="wood"](${bbox});way["leisure"~"park|nature_reserve"](${bbox});way["landuse"~"residential|commercial|industrial|retail"](${bbox});relation["landuse"~"residential|commercial|industrial"](${bbox}););out body geom;`;
             for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
                 try {
                     const r = await fetchTimeout(url, { method: 'POST', body: q }, 12000);
@@ -785,25 +695,15 @@
                     const j = await r.json();
                     const waterPolys = [], waterLines = [], naturePolys = [], cityPolys = [];
                     (j.elements || []).forEach(el => {
-                        const tags = el.tags || {};
-                        const lu = tags.landuse || '', nat = tags.natural || '', leis = tags.leisure || '', ww = tags.waterway || '';
-                        const isWaterLine = ww === 'canal' || ww === 'river';
-                        const isWaterArea = nat === 'water' || ww === 'riverbank';
+                        const tags = el.tags || {}, lu = tags.landuse || '', nat = tags.natural || '', leis = tags.leisure || '', ww = tags.waterway || '';
+                        const isWaterLine = ww === 'canal' || ww === 'river', isWaterArea = nat === 'water' || ww === 'riverbank';
                         const isNature = lu === 'forest' || lu === 'meadow' || nat === 'wood' || leis === 'park' || leis === 'nature_reserve';
                         const isCity = /residential|commercial|industrial|retail/.test(lu);
-
-                        if (el.type === 'way' && el.geometry && el.geometry.length >= 2) {
+                        if (el.type === 'way' && el.geometry?.length >= 2) {
                             const pts = el.geometry.map(g => [g.lat, g.lon]);
-                            if (isWaterLine) waterLines.push(pts);
-                            else if (isWaterArea && pts.length >= 3) waterPolys.push(pts);
-                            else if (isNature && pts.length >= 3) naturePolys.push(pts);
-                            else if (isCity && pts.length >= 3) cityPolys.push(pts);
+                            if (isWaterLine) waterLines.push(pts); else if (isWaterArea && pts.length >= 3) waterPolys.push(pts); else if (isNature && pts.length >= 3) naturePolys.push(pts); else if (isCity && pts.length >= 3) cityPolys.push(pts);
                         } else if (el.type === 'relation' && el.members) {
-                            stitchRelationRings(el.members).forEach(pts => {
-                                if (isWaterArea) waterPolys.push(pts);
-                                else if (isNature) naturePolys.push(pts);
-                                else if (isCity) cityPolys.push(pts);
-                            });
+                            stitchRelationRings(el.members).forEach(pts => { if (isWaterArea) waterPolys.push(pts); else if (isNature) naturePolys.push(pts); else if (isCity) cityPolys.push(pts); });
                         }
                     });
                     state.lastOsmBounds = qBox;
@@ -813,9 +713,6 @@
             return state.env;
         }
 
-        // =====================================================================
-        // 3D GEOMETRIE BUILDERS
-        // =====================================================================
         function polyAreaXZ(pts) {
             let a = 0;
             for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j][0] + pts[i][0]) * (pts[j][1] - pts[i][1]);
@@ -826,12 +723,8 @@
             const out = [];
             for (let i = 0; i < poly.length; i++) {
                 const a = poly[i], b = poly[(i + 1) % poly.length];
-                const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
-                const n = Math.max(1, Math.ceil(dist / step));
-                for (let s = 0; s < n; s++) {
-                    const t = s / n;
-                    out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-                }
+                const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+                for (let s = 0; s < n; s++) out.push([a[0] + (b[0] - a[0]) * (s / n), a[1] + (b[1] - a[1]) * (s / n)]);
             }
             return out;
         }
@@ -840,28 +733,20 @@
             if (ptsXZ.length < 3) return;
             const outer2D = ptsXZ.map(([x, z]) => new THREE.Vector2(x, -z));
             if (THREE.ShapeUtils.isClockWise(outer2D)) outer2D.reverse();
-            const sh = new THREE.Shape(outer2D);
-            sh.closePath();
-
-            if (holeXZ && holeXZ.length >= 3) {
+            const sh = new THREE.Shape(outer2D); sh.closePath();
+            if (holeXZ?.length >= 3) {
                 const hole2D = holeXZ.map(([x, z]) => new THREE.Vector2(x, -z));
                 if (!THREE.ShapeUtils.isClockWise(hole2D)) hole2D.reverse();
-                const holePath = new THREE.Path(hole2D);
-                holePath.closePath();
-                sh.holes.push(holePath);
+                const hp = new THREE.Path(hole2D); hp.closePath(); sh.holes.push(hp);
             }
-
             const geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.15, topY - bottomY), bevelEnabled: false });
-            geo.rotateX(-Math.PI / 2);
-            geo.translate(0, bottomY, 0);
+            geo.rotateX(-Math.PI / 2); geo.translate(0, bottomY, 0);
             root.add(new THREE.Mesh(geo, mat));
         }
 
         function addExactClippedTerrainBlock(m, yAt, bottomY, matTop, matWall) {
-            const gx = 116, gz = 94;
-            const positions = [], indices = [];
+            const gx = 116, gz = 94, positions = [], indices = [];
             let vCount = 0;
-
             const addTri = (p0, p1, p2) => {
                 const i0 = vCount++; positions.push(p0[0], yAt(p0[0], p0[1]), p0[1]);
                 const i1 = vCount++; positions.push(p1[0], yAt(p1[0], p1[1]), p1[1]);
@@ -869,204 +754,119 @@
                 const crossY = (p1[1] - p0[1]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[1] - p0[1]);
                 if (crossY >= 0) indices.push(i0, i1, i2); else indices.push(i0, i2, i1);
             };
-
-            const gridIdx = new Int32Array((gx + 1) * (gz + 1)).fill(-1);
-            const gridIn  = new Uint8Array((gx + 1) * (gz + 1));
-
+            const gridIdx = new Int32Array((gx + 1) * (gz + 1)).fill(-1), gridIn = new Uint8Array((gx + 1) * (gz + 1));
             for (let rz = 0; rz <= gz; rz++) {
                 const z = m.mapMinZ + (rz / gz) * m.mapD;
                 for (let cx = 0; cx <= gx; cx++) {
-                    const x = -m.halfW + (cx / gx) * m.mapW;
-                    const k = rz * (gx + 1) + cx;
-                    if (isPointInMapShape(x, z, m, 0)) {
-                        gridIn[k] = 1; gridIdx[k] = vCount++;
-                        positions.push(x, yAt(x, z), z);
-                    }
+                    const x = -m.halfW + (cx / gx) * m.mapW, k = rz * (gx + 1) + cx;
+                    if (isPointInMapShape(x, z, m, 0)) { gridIn[k] = 1; gridIdx[k] = vCount++; positions.push(x, yAt(x, z), z); }
                 }
             }
-
             for (let rz = 0; rz < gz; rz++) {
                 const z0 = m.mapMinZ + (rz / gz) * m.mapD, z1 = m.mapMinZ + ((rz + 1) / gz) * m.mapD;
                 for (let cx = 0; cx < gx; cx++) {
                     const x0 = -m.halfW + (cx / gx) * m.mapW, x1 = -m.halfW + ((cx + 1) / gx) * m.mapW;
                     const k00 = rz * (gx + 1) + cx, k10 = k00 + 1, k01 = (rz + 1) * (gx + 1) + cx, k11 = k01 + 1;
-                    if (gridIn[k00] + gridIn[k10] + gridIn[k01] + gridIn[k11] === 4) {
-                        const a = gridIdx[k00], b = gridIdx[k10], c = gridIdx[k01], d = gridIdx[k11];
-                        indices.push(a, c, b, b, c, d);
-                    } else {
-                        const clipped = clipPolyToMapShape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], m, 0);
-                        if (clipped.length >= 3) for (let t = 1; t < clipped.length - 1; t++) addTri(clipped[0], clipped[t], clipped[t + 1]);
-                    }
+                    if (gridIn[k00] + gridIn[k10] + gridIn[k01] + gridIn[k11] === 4) indices.push(gridIdx[k00], gridIdx[k01], gridIdx[k10], gridIdx[k10], gridIdx[k01], gridIdx[k11]);
+                    else { const cl = clipPolyToMapShape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], m, 0); if (cl.length >= 3) for (let t = 1; t < cl.length - 1; t++) addTri(cl[0], cl[t], cl[t + 1]); }
                 }
             }
-
             const topGeo = new THREE.BufferGeometry();
             topGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            topGeo.setIndex(indices);
-            topGeo.computeVertexNormals();
+            topGeo.setIndex(indices); topGeo.computeVertexNormals();
             root.add(new THREE.Mesh(topGeo, matTop));
 
             const outline = getMapOutlinePolygon(m, 0);
             if (outline.length >= 3) {
-                const dense = densifyXZ(outline, 0.9);
-                const wPos = [], wIdx = [];
-                const cx = 0, cz = m.mapCenterZ;
+                const dense = densifyXZ(outline, 0.9), wPos = [], wIdx = [];
                 for (let i = 0; i < dense.length; i++) {
-                    const a = dense[i], b = dense[(i + 1) % dense.length];
-                    const ya = yAt(a[0], a[1]) + 0.03, yb = yAt(b[0], b[1]) + 0.03;
-                    const base = wPos.length / 3;
+                    const a = dense[i], b = dense[(i + 1) % dense.length], ya = yAt(a[0], a[1]) + 0.03, yb = yAt(b[0], b[1]) + 0.03, base = wPos.length / 3;
                     wPos.push(a[0], ya, a[1], a[0], bottomY, a[1], b[0], yb, b[1], b[0], bottomY, b[1]);
-                    const nx = -(b[1] - a[1]), nz = (b[0] - a[0]);
-                    const mx = (a[0] + b[0]) * 0.5 - cx, mz = (a[1] + b[1]) * 0.5 - cz;
+                    const nx = -(b[1] - a[1]), nz = (b[0] - a[0]), mx = (a[0] + b[0]) * 0.5, mz = (a[1] + b[1]) * 0.5 - m.mapCenterZ;
                     if (nx * mx + nz * mz >= 0) wIdx.push(base, base + 1, base + 3, base, base + 3, base + 2);
                     else wIdx.push(base, base + 3, base + 1, base, base + 2, base + 3);
                 }
                 const wallGeo = new THREE.BufferGeometry();
                 wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(wPos, 3));
-                wallGeo.setIndex(wIdx);
-                wallGeo.computeVertexNormals();
+                wallGeo.setIndex(wIdx); wallGeo.computeVertexNormals();
                 root.add(new THREE.Mesh(wallGeo, matWall));
             }
         }
 
         function stampTopMeshToSurfaceBuf(geo, sBuf, bW, bH, m, minY) {
-            const pos = geo.attributes.position, idx = geo.index;
-            const triCount = idx ? (idx.count / 3) : (pos.count / 3);
-            const minX = -m.halfW;
+            const pos = geo.attributes.position, idx = geo.index, triCount = idx ? idx.count / 3 : pos.count / 3, minX = -m.halfW;
             for (let t = 0; t < triCount; t++) {
-                const i0 = idx ? idx.getX(t * 3) : t * 3;
-                const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
-                const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+                const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
                 const y0 = pos.getY(i0), y1 = pos.getY(i1), y2 = pos.getY(i2);
                 if (y0 < minY && y1 < minY && y2 < minY) continue;
-
                 const x0 = ((pos.getX(i0) - minX) / m.mapW) * (bW - 1), z0 = ((pos.getZ(i0) - m.mapMinZ) / m.mapD) * (bH - 1);
                 const x1 = ((pos.getX(i1) - minX) / m.mapW) * (bW - 1), z1 = ((pos.getZ(i1) - m.mapMinZ) / m.mapD) * (bH - 1);
                 const x2 = ((pos.getX(i2) - minX) / m.mapW) * (bW - 1), z2 = ((pos.getZ(i2) - m.mapMinZ) / m.mapD) * (bH - 1);
-
                 const denom = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
                 if (Math.abs(denom) < 1e-5) continue;
                 const xLo = Math.max(0, Math.floor(Math.min(x0, x1, x2))), xHi = Math.min(bW - 1, Math.ceil(Math.max(x0, x1, x2)));
                 const zLo = Math.max(0, Math.floor(Math.min(z0, z1, z2))), zHi = Math.min(bH - 1, Math.ceil(Math.max(z0, z1, z2)));
                 const inv = 1 / denom;
-                for (let pz = zLo; pz <= zHi; pz++) {
-                    const rOff = pz * bW;
-                    for (let px = xLo; px <= xHi; px++) {
-                        const w0 = ((z1 - z2) * (px - x2) + (x2 - x1) * (pz - z2)) * inv;
-                        if (w0 < -0.001) continue;
-                        const w1 = ((z2 - z0) * (px - x2) + (x0 - x2) * (pz - z2)) * inv;
-                        if (w1 < -0.001) continue;
-                        const w2 = 1 - w0 - w1;
-                        if (w2 < -0.001) continue;
-                        const h = w0 * y0 + w1 * y1 + w2 * y2;
-                        if (h > sBuf[rOff + px]) sBuf[rOff + px] = h;
-                    }
+                for (let pz = zLo; pz <= zHi; pz++) for (let px = xLo; px <= xHi; px++) {
+                    const w0 = ((z1 - z2) * (px - x2) + (x2 - x1) * (pz - z2)) * inv, w1 = ((z2 - z0) * (px - x2) + (x0 - x2) * (pz - z2)) * inv, w2 = 1 - w0 - w1;
+                    if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+                    const h = w0 * y0 + w1 * y1 + w2 * y2;
+                    if (h > sBuf[pz * bW + px]) sBuf[pz * bW + px] = h;
                 }
             }
         }
 
         function addDrapedPolygon(ptsXZ, yAt, liftMM, bottomY, mat, sBuf, bW, bH, m) {
             if (ptsXZ.length < 3) return;
-            const dense = densifyXZ(ptsXZ, 2.4);
-            const sh = new THREE.Shape();
-            dense.forEach(([x, z], i) => i === 0 ? sh.moveTo(x, -z) : sh.lineTo(x, -z));
-            sh.closePath();
-
-            const slabDepth = 1.0;
-            const geo = new THREE.ExtrudeGeometry(sh, { depth: slabDepth, bevelEnabled: false });
-            geo.rotateX(-Math.PI / 2);
-
+            const dense = densifyXZ(ptsXZ, 2.4), sh = new THREE.Shape();
+            dense.forEach(([x, z], i) => i === 0 ? sh.moveTo(x, -z) : sh.lineTo(x, -z)); sh.closePath();
+            const geo = new THREE.ExtrudeGeometry(sh, { depth: 1.0, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
             const pos = geo.attributes.position;
-            for (let i = 0; i < pos.count; i++) {
-                const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
-                pos.setY(i, vy > slabDepth * 0.5 ? (yAt(vx, vz) + liftMM) : bottomY);
-            }
-            pos.needsUpdate = true;
-            geo.computeVertexNormals();
+            for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) > 0.5 ? (yAt(pos.getX(i), pos.getZ(i)) + liftMM) : bottomY);
+            pos.needsUpdate = true; geo.computeVertexNormals();
             if (sBuf) stampTopMeshToSurfaceBuf(geo, sBuf, bW, bH, m, bottomY + 0.1);
             root.add(new THREE.Mesh(geo, mat));
         }
 
         function buildFlushRibbonGeometry(rawPts, widthMM, getTopY, bottomY) {
             const pts = [rawPts[0]];
-            for (let i = 1; i < rawPts.length; i++) {
-                const prev = pts[pts.length - 1];
-                if (Math.hypot(rawPts[i][0] - prev[0], rawPts[i][1] - prev[1]) > 0.05) pts.push(rawPts[i]);
-            }
+            for (let i = 1; i < rawPts.length; i++) if (Math.hypot(rawPts[i][0] - pts[pts.length - 1][0], rawPts[i][1] - pts[pts.length - 1][1]) > 0.05) pts.push(rawPts[i]);
             if (pts.length < 2) return null;
-
-            const halfW = widthMM * 0.5;
-            const positions = [], indices = [];
-
+            const halfW = widthMM * 0.5, positions = [], indices = [];
             for (let i = 0; i < pts.length; i++) {
                 const curr = pts[i], prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)];
-                let d1x = curr[0] - prev[0], d1z = curr[1] - prev[1];
-                let d2x = next[0] - curr[0], d2z = next[1] - curr[1];
+                let d1x = curr[0] - prev[0], d1z = curr[1] - prev[1], d2x = next[0] - curr[0], d2z = next[1] - curr[1];
                 const l1 = Math.hypot(d1x, d1z), l2 = Math.hypot(d2x, d2z);
                 if (l1 > 1e-6) { d1x /= l1; d1z /= l1; } else { d1x = d2x / (l2 || 1); d1z = d2z / (l2 || 1); }
                 if (l2 > 1e-6) { d2x /= l2; d2z /= l2; } else { d2x = d1x; d2z = d1z; }
-
                 const r1x = -d1z, r1z = d1x, r2x = -d2z, r2z = d2x;
-                let mx = r1x + r2x, mz = r1z + r2z;
-                const mLen = Math.hypot(mx, mz);
+                let mx = r1x + r2x, mz = r1z + r2z; const mLen = Math.hypot(mx, mz);
                 let rx, rz;
                 if (mLen < 1e-4) { rx = r1x * halfW; rz = r1z * halfW; }
-                else {
-                    mx /= mLen; mz /= mLen;
-                    const dot = Math.max(0.55, mx * r1x + mz * r1z);
-                    const miter = Math.min(halfW * 1.45, halfW / dot);
-                    rx = mx * miter; rz = mz * miter;
-                }
-
+                else { mx /= mLen; mz /= mLen; const miter = Math.min(halfW * 1.45, halfW / Math.max(0.55, mx * r1x + mz * r1z)); rx = mx * miter; rz = mz * miter; }
                 const topY = Math.max(bottomY + 0.15, getTopY(curr, i, rx, rz));
-                positions.push(
-                    curr[0] + rx, bottomY, curr[1] + rz,
-                    curr[0] + rx, topY,    curr[1] + rz,
-                    curr[0] - rx, topY,    curr[1] - rz,
-                    curr[0] - rx, bottomY, curr[1] - rz
-                );
+                positions.push(curr[0] + rx, bottomY, curr[1] + rz, curr[0] + rx, topY, curr[1] + rz, curr[0] - rx, topY, curr[1] - rz, curr[0] - rx, bottomY, curr[1] - rz);
             }
-
             for (let i = 0; i < pts.length - 1; i++) {
                 const a = i * 4, b = (i + 1) * 4;
-                indices.push(
-                    a, b, b + 1,       a, b + 1, a + 1,
-                    a + 1, b + 1, b + 2, a + 1, b + 2, a + 2,
-                    a + 2, b + 2, b + 3, a + 2, b + 3, a + 3,
-                    a + 3, b + 3, b,   a + 3, b, a
-                );
+                indices.push(a, b, b + 1, a, b + 1, a + 1, a + 1, b + 1, b + 2, a + 1, b + 2, a + 2, a + 2, b + 2, b + 3, a + 2, b + 3, a + 3, a + 3, b + 3, b, a + 3, b, a);
             }
-            indices.push(0, 1, 2, 0, 2, 3);
-            const last = (pts.length - 1) * 4;
-            indices.push(last, last + 2, last + 1, last, last + 3, last + 2);
-
+            indices.push(0, 1, 2, 0, 2, 3); const last = (pts.length - 1) * 4; indices.push(last, last + 2, last + 1, last, last + 3, last + 2);
             const geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            geo.setIndex(indices);
-            geo.computeVertexNormals();
+            geo.setIndex(indices); geo.computeVertexNormals();
             return geo;
-        }
-
-        function addSubtleTextFrame(m, plaqueTopY) {
-            const outerFrame = getTextFramePolygon(m, 0.2);
-            const innerFrame = getTextFramePolygon(m, 1.25);
-            if (outerFrame.length >= 3 && innerFrame.length >= 3) {
-                addShapePrism(outerFrame, plaqueTopY - 0.1, plaqueTopY + 0.35, mats.baseFlat, innerFrame);
-            }
         }
 
         function addIcon(kind, cx, z, size, y, mat) {
             const r = size * 0.5;
-            if (kind === 'dist') {
-                addShapePrism([[cx-r*.7,z-r*.18],[cx+r*.35,z-r*.18],[cx+r*.35,z-r*.55],[cx+r*.95,z],[cx+r*.35,z+r*.55],[cx+r*.35,z+r*.18],[cx-r*.7,z+r*.18]], y, y + 0.65, mat);
-            } else if (kind === 'time') {
+            if (kind === 'dist') addShapePrism([[cx-r*.7,z-r*.18],[cx+r*.35,z-r*.18],[cx+r*.35,z-r*.55],[cx+r*.95,z],[cx+r*.35,z+r*.55],[cx+r*.35,z+r*.18],[cx-r*.7,z+r*.18]], y, y + 0.65, mat);
+            else if (kind === 'time') {
                 const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.62, r * 0.14, 10, 24), mat);
                 ring.rotation.x = Math.PI / 2; ring.position.set(cx, y + 0.42, z); root.add(ring);
                 addShapePrism([[cx-r*.08,z-r*.42],[cx+r*.08,z-r*.42],[cx+r*.08,z+r*.05],[cx-r*.08,z+r*.05]], y, y + 0.7, mat);
                 addShapePrism([[cx-r*.05,z-r*.05],[cx+r*.36,z-r*.05],[cx+r*.36,z+r*.11],[cx-r*.05,z+r*.11]], y, y + 0.7, mat);
-            } else {
-                addShapePrism([[cx-r*.9,z+r*.68],[cx-r*.15,z-r*.72],[cx+r*.25,z-r*.05],[cx+r*.5,z-r*.35],[cx+r*.92,z+r*.68]], y, y + 0.65, mat);
-            }
+            } else addShapePrism([[cx-r*.9,z+r*.68],[cx-r*.15,z-r*.72],[cx+r*.25,z-r*.05],[cx+r*.5,z-r*.35],[cx+r*.92,z+r*.68]], y, y + 0.65, mat);
         }
 
         function addText(str, size, xCenter, z, maxW, mat, plaqueTopY, iconKind = null) {
@@ -1074,19 +874,13 @@
             const shapes = font.generateShapes(str.trim(), size);
             let minX = Infinity, maxX = -Infinity;
             shapes.forEach(s => s.getPoints(4).forEach(p => { if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; }));
-            const w = Math.max(1, maxX - minX);
-            const iconW = iconKind ? size * 1.15 : 0;
+            const w = Math.max(1, maxX - minX), iconW = iconKind ? size * 1.15 : 0;
             const scale = (w + iconW) > maxW ? maxW / (w + iconW) : 1;
-            const totalW = (w + iconW) * scale;
-            const startX = xCenter - totalW / 2;
-            const baseTextY = plaqueTopY - 0.1;
+            const startX = xCenter - ((w + iconW) * scale) / 2, baseTextY = plaqueTopY - 0.1;
             if (iconKind) addIcon(iconKind, startX + iconW * scale * 0.45, z, size * scale, baseTextY, mat);
             shapes.forEach(sh => {
                 const g = new THREE.ExtrudeGeometry(sh, { depth: 0.65, bevelEnabled: false });
-                g.rotateX(-Math.PI / 2);
-                const sx = startX + iconW * scale + (0 - minX) * scale;
-                g.translate(sx, baseTextY, z + size * 0.35 * scale);
-                g.scale(scale, 1, scale);
+                g.rotateX(-Math.PI / 2); g.translate(startX + iconW * scale - minX * scale, baseTextY, z + size * 0.35 * scale); g.scale(scale, 1, scale);
                 root.add(new THREE.Mesh(g, mat));
             });
         }
@@ -1094,162 +888,73 @@
         function rebuild() {
             while (root.children.length) { const o = root.children[0]; o.geometry?.dispose(); root.remove(o); }
             if (!state.dem) return;
-
-            const m = getLayoutMetrics(state.sizeMm, state.shape);
-            const plaqueTopY = BASE_THICKNESS_MM; // 2.5 mm achterplaat
-            const embedBottomY = plaqueTopY - 0.15;
+            const m = getLayoutMetrics(state.sizeMm, state.shape), plaqueTopY = BASE_THICKNESS_MM, embedBottomY = plaqueTopY - 0.15;
             const span = Math.max(35, state.dem.maxEle - state.dem.minEle);
-
             const yAt = (x, z) => {
-                const u = Math.min(1, Math.max(0, x / m.mapW + 0.5)) * (state.dem.cols - 1);
-                const v = Math.min(1, Math.max(0, (z - m.mapCenterZ) / m.mapD + 0.5)) * (state.dem.rows - 1);
-                const c0 = Math.floor(u), c1 = Math.min(state.dem.cols - 1, c0 + 1), r0 = Math.floor(v), r1 = Math.min(state.dem.rows - 1, r0 + 1);
-                const tu = u - c0, tv = v - r0;
-                const ele = (state.dem.values[r0 * state.dem.cols + c0] * (1 - tu) + state.dem.values[r0 * state.dem.cols + c1] * tu) * (1 - tv) +
-                            (state.dem.values[r1 * state.dem.cols + c0] * (1 - tu) + state.dem.values[r1 * state.dem.cols + c1] * tu) * tv;
+                const u = Math.min(1, Math.max(0, x / m.mapW + 0.5)) * (state.dem.cols - 1), v = Math.min(1, Math.max(0, (z - m.mapCenterZ) / m.mapD + 0.5)) * (state.dem.rows - 1);
+                const c0 = Math.floor(u), c1 = Math.min(state.dem.cols - 1, c0 + 1), r0 = Math.floor(v), r1 = Math.min(state.dem.rows - 1, r0 + 1), tu = u - c0, tv = v - r0;
+                const ele = (state.dem.values[r0 * state.dem.cols + c0] * (1 - tu) + state.dem.values[r0 * state.dem.cols + c1] * tu) * (1 - tv) + (state.dem.values[r1 * state.dem.cols + c0] * (1 - tu) + state.dem.values[r1 * state.dem.cols + c1] * tu) * tv;
                 return plaqueTopY + 0.9 + Math.max(0, (ele - state.dem.minEle) / span) * 11 * state.heightScale;
             };
-
-            const bW = 320, bH = 320;
-            const surfBuf = new Float32Array(bW * bH);
-            for (let r = 0; r < bH; r++) {
-                const z = m.mapMinZ + (r / (bH - 1)) * m.mapD;
-                for (let c = 0; c < bW; c++) {
-                    const x = -m.halfW + (c / (bW - 1)) * m.mapW;
-                    surfBuf[r * bW + c] = yAt(x, z);
-                }
-            }
+            const bW = 320, bH = 320, surfBuf = new Float32Array(bW * bH);
+            for (let r = 0; r < bH; r++) for (let c = 0; c < bW; c++) surfBuf[r * bW + c] = yAt(-m.halfW + (c / (bW - 1)) * m.mapW, m.mapMinZ + (r / (bH - 1)) * m.mapD);
             const sampleSurfaceY = (x, z) => {
-                const u = Math.min(1, Math.max(0, (x + m.halfW) / m.mapW)) * (bW - 1);
-                const v = Math.min(1, Math.max(0, (z - m.mapMinZ) / m.mapD)) * (bH - 1);
+                const u = Math.min(1, Math.max(0, (x + m.halfW) / m.mapW)) * (bW - 1), v = Math.min(1, Math.max(0, (z - m.mapMinZ) / m.mapD)) * (bH - 1);
                 const c0 = Math.floor(u), c1 = Math.min(bW - 1, c0 + 1), r0 = Math.floor(v), r1 = Math.min(bH - 1, r0 + 1);
                 return Math.max(surfBuf[r0 * bW + c0], surfBuf[r0 * bW + c1], surfBuf[r1 * bW + c0], surfBuf[r1 * bW + c1]);
             };
 
-            // 1. Onderplaat (2,5 mm dik)
-            if (m.shape === 'hex') {
-                addShapePrism(Array.from({ length: 6 }, (_, i) => [m.outerR * Math.cos(i * Math.PI / 3), m.outerR * Math.sin(i * Math.PI / 3)]), 0, plaqueTopY, mats.base);
-            } else {
-                addShapePrism([[-m.outerHalfW, -m.outerHalfD], [m.outerHalfW, -m.outerHalfD], [m.outerHalfW, m.outerHalfD], [-m.outerHalfW, m.outerHalfD]], 0, plaqueTopY, mats.base);
-            }
+            if (m.shape === 'hex') addShapePrism(Array.from({ length: 6 }, (_, i) => [m.outerR * Math.cos(i * Math.PI / 3), m.outerR * Math.sin(i * Math.PI / 3)]), 0, plaqueTopY, mats.base);
+            else addShapePrism([[-m.outerHalfW, -m.outerHalfD], [m.outerHalfW, -m.outerHalfD], [m.outerHalfW, m.outerHalfD], [-m.outerHalfW, m.outerHalfD]], 0, plaqueTopY, mats.base);
 
-            // 2. Subtiel tekstkader
-            addSubtleTextFrame(m, plaqueTopY);
+            const outerFrame = getTextFramePolygon(m, 0.2), innerFrame = getTextFramePolygon(m, 1.25);
+            if (outerFrame.length >= 3 && innerFrame.length >= 3) addShapePrism(outerFrame, plaqueTopY - 0.1, plaqueTopY + 0.35, mats.baseFlat, innerFrame);
 
-            // 3. Terreinblok
             addExactClippedTerrainBlock(m, yAt, plaqueTopY - 0.25, mats.base, mats.baseFlat);
 
-            const rawToXZ = (lat, lon) => [
-                ((lon - state.dem.minLon) / (state.dem.maxLon - state.dem.minLon) - 0.5) * m.mapW,
-                m.mapCenterZ + ((state.dem.maxLat - lat) / (state.dem.maxLat - state.dem.minLat) - 0.5) * m.mapD
-            ];
+            const rawToXZ = (lat, lon) => [((lon - state.dem.minLon) / (state.dem.maxLon - state.dem.minLon) - 0.5) * m.mapW, m.mapCenterZ + ((state.dem.maxLat - lat) / (state.dem.maxLat - state.dem.minLat) - 0.5) * m.mapD];
+            const INSET = 0.45, minAreaMm2 = state.minArea * 1.1;
+            const prep = (rawList, minA) => rawList.map(pts => { const cl = clipPolyToMapShape(pts.map(([la, lo]) => rawToXZ(la, lo)), m, INSET); return { cl, area: cl.length >= 3 ? polyAreaXZ(cl) : 0 }; }).filter(x => x.area >= minA).sort((a, b) => b.area - a.area).slice(0, 350);
 
-            const INSET = 0.45;
-            const prepareClippedPolys = (rawList, minAreaThreshold) => {
-                const valid = [];
-                for (const pts of rawList) {
-                    const clipped = clipPolyToMapShape(pts.map(([la, lo]) => rawToXZ(la, lo)), m, INSET);
-                    if (clipped.length >= 3) {
-                        const area = polyAreaXZ(clipped);
-                        if (area >= minAreaThreshold) valid.push({ clipped, area });
-                    }
-                }
-                valid.sort((a, b) => b.area - a.area);
-                return valid.slice(0, 350);
-            };
-
-            const minAreaMm2 = state.minArea * 1.1;
-
-            if (document.getElementById('togCity').checked) {
-                prepareClippedPolys(state.env.cityPolys, minAreaMm2 * 1.3).forEach(({ clipped }) =>
-                    addDrapedPolygon(clipped, yAt, 0.34, embedBottomY, mats.city, surfBuf, bW, bH, m)
-                );
-            }
-            if (document.getElementById('togNature').checked) {
-                prepareClippedPolys(state.env.naturePolys, minAreaMm2).forEach(({ clipped }) =>
-                    addDrapedPolygon(clipped, yAt, 0.38, embedBottomY, mats.nature, surfBuf, bW, bH, m)
-                );
-            }
-            if (document.getElementById('togWater').checked) {
-                prepareClippedPolys(state.env.waterPolys, minAreaMm2 * 0.5).forEach(({ clipped }) =>
-                    addDrapedPolygon(clipped, yAt, 0.42, embedBottomY, mats.water, surfBuf, bW, bH, m)
-                );
-                state.env.waterLines.forEach(pts => {
-                    clipPolylineToMapShape(pts.map(([la, lo]) => rawToXZ(la, lo)), m, INSET + 0.6).forEach(seg => {
-                        const wGeo = buildFlushRibbonGeometry(seg, 1.5, (pt) => yAt(pt[0], pt[1]) + 0.42, embedBottomY);
-                        if (wGeo) {
-                            stampTopMeshToSurfaceBuf(wGeo, surfBuf, bW, bH, m, embedBottomY + 0.1);
-                            root.add(new THREE.Mesh(wGeo, mats.water));
-                        }
-                    });
-                });
+            if (togCity.checked) prep(state.env.cityPolys, minAreaMm2 * 1.3).forEach(({ cl }) => addDrapedPolygon(cl, yAt, 0.34, embedBottomY, mats.city, surfBuf, bW, bH, m));
+            if (togNature.checked) prep(state.env.naturePolys, minAreaMm2).forEach(({ cl }) => addDrapedPolygon(cl, yAt, 0.38, embedBottomY, mats.nature, surfBuf, bW, bH, m));
+            if (togWater.checked) {
+                prep(state.env.waterPolys, minAreaMm2 * 0.5).forEach(({ cl }) => addDrapedPolygon(cl, yAt, 0.42, embedBottomY, mats.water, surfBuf, bW, bH, m));
+                state.env.waterLines.forEach(pts => clipPolylineToMapShape(pts.map(([la, lo]) => rawToXZ(la, lo)), m, INSET + 0.6).forEach(seg => {
+                    const wGeo = buildFlushRibbonGeometry(seg, 1.5, pt => yAt(pt[0], pt[1]) + 0.42, embedBottomY);
+                    if (wGeo) { stampTopMeshToSurfaceBuf(wGeo, surfBuf, bW, bH, m, embedBottomY + 0.1); root.add(new THREE.Mesh(wGeo, mats.water)); }
+                }));
             }
 
-            // 4. Vlak ingebed parcours
-            const FLUSH_LIFT = 0.12;
             clipPolylineToMapShape(state.points.map(([la, lo]) => rawToXZ(la, lo)), m, INSET).forEach(seg => {
-                const rawYs = new Float32Array(seg.length);
-                const halfR = state.routeWidthMm * 0.5;
+                const halfR = state.routeWidthMm * 0.5, rawYs = new Float32Array(seg.length);
                 for (let i = 0; i < seg.length; i++) {
                     const curr = seg[i], prev = seg[Math.max(0, i - 1)], next = seg[Math.min(seg.length - 1, i + 1)];
-                    let dx = next[0] - prev[0], dz = next[1] - prev[1];
-                    const len = Math.hypot(dx, dz) || 1;
-                    const rx = (-dz / len) * halfR, rz = (dx / len) * halfR;
-                    const hMax = Math.max(
-                        sampleSurfaceY(curr[0], curr[1]),
-                        sampleSurfaceY(curr[0] + rx, curr[1] + rz),
-                        sampleSurfaceY(curr[0] - rx, curr[1] - rz)
-                    );
-                    rawYs[i] = hMax + FLUSH_LIFT;
+                    const len = Math.hypot(next[0] - prev[0], next[1] - prev[1]) || 1, rx = (-(next[1] - prev[1]) / len) * halfR, rz = ((next[0] - prev[0]) / len) * halfR;
+                    rawYs[i] = Math.max(sampleSurfaceY(curr[0], curr[1]), sampleSurfaceY(curr[0] + rx, curr[1] + rz), sampleSurfaceY(curr[0] - rx, curr[1] - rz)) + 0.12;
                 }
-                const smoothYs = new Float32Array(seg.length);
-                for (let i = 0; i < seg.length; i++) {
-                    const a = rawYs[Math.max(0, i - 1)], b = rawYs[i], c = rawYs[Math.min(seg.length - 1, i + 1)];
-                    smoothYs[i] = Math.max(b, (a + b + c) / 3);
-                }
+                const smoothYs = rawYs.map((v, i) => Math.max(v, (rawYs[Math.max(0, i - 1)] + v + rawYs[Math.min(seg.length - 1, i + 1)]) / 3));
                 const rGeo = buildFlushRibbonGeometry(seg, state.routeWidthMm, (_pt, idx) => smoothYs[idx], embedBottomY);
                 if (rGeo) root.add(new THREE.Mesh(rGeo, mats.route));
             });
 
-            // 5. Tekst & 3D-icoontjes op de 2,5 mm plaat
-            const frameSpanZ = m.textMaxZ - m.textMinZ;
-            const zTitle = m.textMinZ + frameSpanZ * 0.25;
-            const zStats = m.textMinZ + frameSpanZ * 0.54;
-            const zSub   = m.textMinZ + frameSpanZ * 0.81;
-
-            const availWidthAtZ = (zPos) => {
-                if (m.shape === 'hex') {
-                    const halfW = Math.max(18, (m.innerAp - 2.8 - Math.abs(zPos) * Math.sin(Math.PI / 6)) / Math.cos(Math.PI / 6));
-                    return halfW * 1.84;
-                }
-                return (m.innerHalfW - 2.8) * 1.88;
-            };
-
+            const spanZ = m.textMaxZ - m.textMinZ, zTitle = m.textMinZ + spanZ * 0.25, zStats = m.textMinZ + spanZ * 0.54, zSub = m.textMinZ + spanZ * 0.81;
+            const availW = (zPos) => m.shape === 'hex' ? Math.max(18, (m.innerAp - 2.8 - Math.abs(zPos) * Math.sin(Math.PI / 6)) / Math.cos(Math.PI / 6)) * 1.84 : (m.innerHalfW - 2.8) * 1.88;
             const sFactor = state.sizeMm / 180;
-            addText(document.getElementById('txtTitle').value, 3.9 * sFactor, 0, zTitle, availWidthAtZ(zTitle), mats.text, plaqueTopY, null);
-
-            const elevClean = normalizeElevText(document.getElementById('txtElev').value);
-            const stats = [['dist', txtDist.value], ['time', txtTime.value], ['elev', elevClean]].filter(([, v]) => v.trim());
-            const statsW = availWidthAtZ(zStats);
-            const colW = statsW / Math.max(1, stats.length);
-            stats.forEach(([k, v], i) => {
-                const xPos = -statsW * 0.5 + (i + 0.5) * colW;
-                addText(v, 2.45 * sFactor, xPos, zStats, colW * 0.90, mats.text, plaqueTopY, k);
-            });
-
-            addText([txtRunner.value, txtDate.value].filter(Boolean).join('  ·  '), 2.25 * sFactor, 0, zSub, availWidthAtZ(zSub), mats.text, plaqueTopY, null);
+            addText(txtTitle.value, 3.9 * sFactor, 0, zTitle, availW(zTitle), mats.text, plaqueTopY, null);
+            const stats = [['dist', txtDist.value], ['time', txtTime.value], ['elev', normalizeElevText(txtElev.value)]].filter(([, v]) => v.trim());
+            const statsW = availW(zStats), colW = statsW / Math.max(1, stats.length);
+            stats.forEach(([k, v], i) => addText(v, 2.45 * sFactor, -statsW * 0.5 + (i + 0.5) * colW, zStats, colW * 0.90, mats.text, plaqueTopY, k));
+            addText([txtRunner.value, txtDate.value].filter(Boolean).join('  ·  '), 2.25 * sFactor, 0, zSub, availW(zSub), mats.text, plaqueTopY, null);
         }
 
         function sendRecipe() {
             const activeSpools = Array.from(getActiveUniqueColorIds()).map((id, idx) => ({
-                ams_slot: idx + 1,
-                pla_id: id,
-                pla_name: getColorObj(id).label,
-                hex: getColorObj(id).hex
+                ams_slot: idx + 1, pla_id: id, pla_name: getColorObj(id).label, hex: getColorObj(id).hex
             }));
-
+            const exportPoints = (state.rawPoints?.length > 1) ? state.rawPoints : state.points.map(p => [p[0], p[1], p[2] || 0]);
             const payload = {
-                schema: 'route-plaque-recipe/v1.4',
+                schema: 'route-plaque-recipe/v1.5',
                 gpx_filename: state.gpxName,
                 shape: state.shape,
                 size_mm: state.sizeMm,
@@ -1269,149 +974,124 @@
                     text_and_icons: getColorObj(selectedColorByPart.text)
                 },
                 text: {
-                    title: txtTitle.value,
-                    distance: txtDist.value,
-                    time: txtTime.value,
-                    elevation: normalizeElevText(txtElev.value),
-                    runner: txtRunner.value,
-                    date: txtDate.value,
-                    icons_always_on: true,
-                    text_frame_subtle: true
-                }
+                    title: txtTitle.value, distance: txtDist.value, time: txtTime.value,
+                    elevation: normalizeElevText(txtElev.value), runner: txtRunner.value, date: txtDate.value,
+                    icons_always_on: true, text_frame_subtle: true
+                },
+                route_points: exportPoints
             };
             window.RoutePlaqueRecipe = payload;
             window.parent?.postMessage({ type: 'ROUTE_PLAQUE_RECIPE', payload }, '*');
             document.dispatchEvent(new CustomEvent('routePlaqueRecipe', { detail: payload }));
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-const a = document.createElement('a');
-a.href = URL.createObjectURL(blob);
-a.download = 'recipe.json';
-a.click();
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'recipe.json'; a.click();
         }
 
         async function loadRoute(pts, forceOsm = false) {
-            setBadge('Terrein laden...', 'warn');
-            state.points = pts;
-            const m = getLayoutMetrics(state.sizeMm, state.shape);
-            const bounds = getBoundsForShape(pts, m);
+            setBadge('Terrein laden...', 'warn'); state.points = pts;
+            const bounds = getBoundsForShape(pts, getLayoutMetrics(state.sizeMm, state.shape));
             state.dem = await loadDEM(bounds);
             if (!state.hasGpxEle) txtElev.value = `${computeElevationGainFromDEM(pts, state.dem)} M`;
             rebuild();
-            setBadge('Omgeving laden...', 'warn');
-            state.env = await loadOSM(bounds, forceOsm);
-            rebuild();
-            setBadge('Klaar', 'ok');
+            setBadge('Omgeving laden...', 'warn'); state.env = await loadOSM(bounds, forceOsm);
+            rebuild(); setBadge('Klaar', 'ok');
         }
 
         function getChildTextByLocalName(parentEl, localName) {
             for (let i = 0; i < parentEl.children.length; i++) {
                 const ch = parentEl.children[i];
-                if (ch.localName === localName || ch.tagName.toLowerCase().endsWith(localName)) {
-                    return ch.textContent ? ch.textContent.trim() : null;
-                }
+                if (ch.localName === localName || ch.tagName.toLowerCase().endsWith(localName)) return ch.textContent?.trim() ?? null;
             }
             return null;
+        }
+
+        function parseAnyGPXText(rawText) {
+            const cleanText = rawText.replace(/^\uFEFF/, '').trim();
+            const xml = new DOMParser().parseFromString(cleanText, 'text/xml');
+            let ptNodes = [];
+            for (const t of ['trkpt', 'rtept', 'wpt']) {
+                ptNodes = Array.from(xml.getElementsByTagNameNS('*', t));
+                if (!ptNodes.length) ptNodes = Array.from(xml.getElementsByTagName(t));
+                if (ptNodes.length > 1) break;
+            }
+            const toNum = (v) => v ? parseFloat(String(v).replace(',', '.').trim()) : NaN;
+            const rawWithTime = [];
+            let firstDate = null;
+            for (const p of ptNodes) {
+                const lat = toNum(p.getAttribute('lat') ?? getChildTextByLocalName(p, 'lat'));
+                const lon = toNum(p.getAttribute('lon') ?? p.getAttribute('lng') ?? getChildTextByLocalName(p, 'lon'));
+                if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+                const eleTxt = getChildTextByLocalName(p, 'ele'), ele = eleTxt !== null ? toNum(eleTxt) : 0;
+                const timeTxt = getChildTextByLocalName(p, 'time');
+                let ts = null;
+                if (timeTxt) { const d = new Date(timeTxt); if (!Number.isNaN(d.getTime())) { ts = d.getTime(); if (!firstDate) firstDate = d; } }
+                rawWithTime.push([lat, lon, Number.isNaN(ele) ? 0 : ele, ts]);
+            }
+            if (rawWithTime.length < 2) {
+                const re = /<(?:[\w-]+:)?(?:trkpt|rtept|wpt)\b[^>]*?\blat=["']([^"']+)["'][^>]*?\blon=["']([^"']+)["'][^>]*>([\s\S]*?)<\/(?:[\w-]+:)?(?:trkpt|rtept|wpt)>/gi;
+                let m;
+                while ((m = re.exec(cleanText)) !== null) {
+                    const lat = toNum(m[1]), lon = toNum(m[2]);
+                    if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+                    const eleMatch = m[3].match(/<(?:[\w-]+:)?ele>([^<]+)<\/(?:[\w-]+:)?ele>/i);
+                    const timeMatch = m[3].match(/<(?:[\w-]+:)?time>([^<]+)<\/(?:[\w-]+:)?time>/i);
+                    let ts = null;
+                    if (timeMatch) { const d = new Date(timeMatch[1].trim()); if (!Number.isNaN(d.getTime())) { ts = d.getTime(); if (!firstDate) firstDate = d; } }
+                    rawWithTime.push([lat, lon, eleMatch ? toNum(eleMatch[1]) : 0, ts]);
+                }
+            }
+            if (!firstDate) {
+                const metaTime = xml.querySelector('metadata > time')?.textContent;
+                if (metaTime) { const md = new Date(metaTime.trim()); if (!Number.isNaN(md.getTime())) firstDate = md; }
+            }
+            const trkName = xml.querySelector('trk > name')?.textContent || xml.querySelector('rte > name')?.textContent || xml.querySelector('metadata > name')?.textContent || null;
+            return { rawWithTime, firstDate, trkName };
         }
 
         document.getElementById('gpxInput').addEventListener('change', e => {
             const f = e.target.files?.[0]; if (!f) return; state.gpxName = f.name;
             const r = new FileReader();
             r.onload = async ev => {
-                const xml = new DOMParser().parseFromString(ev.target.result, 'text/xml');
-                let ptNodes = Array.from(xml.getElementsByTagNameNS('*', 'trkpt'));
-                if (!ptNodes.length) ptNodes = Array.from(xml.getElementsByTagName('trkpt'));
-                if (!ptNodes.length) ptNodes = Array.from(xml.getElementsByTagNameNS('*', 'rtept'));
-                if (!ptNodes.length) ptNodes = Array.from(xml.getElementsByTagName('rtept'));
-
-                let firstDate = null;
-                const rawWithTime = [];
-
-                for (const p of ptNodes) {
-                    const lat = parseFloat(p.getAttribute('lat')), lon = parseFloat(p.getAttribute('lon'));
-                    if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
-
-                    const eleTxt = getChildTextByLocalName(p, 'ele');
-                    const ele = eleTxt !== null ? parseFloat(eleTxt) : 0;
-
-                    const timeTxt = getChildTextByLocalName(p, 'time');
-                    let ts = null;
-                    if (timeTxt) {
-                        const d = new Date(timeTxt);
-                        if (!Number.isNaN(d.getTime())) {
-                            ts = d.getTime();
-                            if (!firstDate) firstDate = d;
-                        }
-                    }
-                    rawWithTime.push([lat, lon, Number.isNaN(ele) ? 0 : ele, ts]);
+                const { rawWithTime, firstDate, trkName } = parseAnyGPXText(ev.target.result);
+                if (rawWithTime.length < 2) { alert('Kon geen geldige GPS-coördinaten vinden in dit bestand.'); return; }
+                let distKm = 0;
+                for (let i = 1; i < rawWithTime.length; i++) distKm += haversineKm(rawWithTime[i - 1][0], rawWithTime[i - 1][1], rawWithTime[i][0], rawWithTime[i][1]);
+                const elevInfo = computeAccurateElevationGain(rawWithTime);
+                state.hasGpxEle = elevInfo.hasEle;
+                txtTitle.value = (trkName || f.name.replace(/\.[^.]+$/, '')).trim().toUpperCase().slice(0, 26);
+                txtDist.value = `${distKm.toFixed(2)} KM`;
+                if (elevInfo.hasEle) txtElev.value = `${elevInfo.gainM} M`;
+                const dur = computeAccurateDuration(rawWithTime);
+                txtTime.value = dur || '';
+                txtTime.placeholder = dur ? 'Tijd' : 'Geen tijd in GPX (zelf invullen mag)';
+                if (firstDate) {
+                    const months = ['JANUARI','FEBRUARI','MAART','APRIL','MEI','JUNI','JULI','AUGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DECEMBER'];
+                    txtDate.value = `${firstDate.getDate()} ${months[firstDate.getMonth()]} ${firstDate.getFullYear()}`;
                 }
-
-                if (!firstDate) {
-                    const metaTime = xml.querySelector('metadata > time')?.textContent;
-                    if (metaTime) {
-                        const md = new Date(metaTime.trim());
-                        if (!Number.isNaN(md.getTime())) firstDate = md;
-                    }
-                }
-
-                if (rawWithTime.length > 1) {
-                    let distKm = 0;
-                    for (let i = 1; i < rawWithTime.length; i++) {
-                        distKm += haversineKm(rawWithTime[i - 1][0], rawWithTime[i - 1][1], rawWithTime[i][0], rawWithTime[i][1]);
-                    }
-                    const elevInfo = computeAccurateElevationGain(rawWithTime);
-                    state.hasGpxEle = elevInfo.hasEle;
-
-                    const trkName = xml.querySelector('trk > name')?.textContent ||
-                                    xml.querySelector('rte > name')?.textContent ||
-                                    xml.querySelector('metadata > name')?.textContent ||
-                                    f.name.replace(/\.gpx$/i, '');
-
-                    txtTitle.value = trkName.trim().toUpperCase().slice(0, 26);
-                    txtDist.value = `${distKm.toFixed(2)} KM`;
-                    if (elevInfo.hasEle) txtElev.value = `${elevInfo.gainM} M`;
-
-                    const computedDuration = computeAccurateDuration(rawWithTime);
-                    txtTime.value = computedDuration || '';
-                    txtTime.placeholder = computedDuration ? 'Tijd' : 'Geen tijd in GPX (zelf invullen mag)';
-
-                    if (firstDate) {
-                        const months = ['JANUARI','FEBRUARI','MAART','APRIL','MEI','JUNI','JULI','AUGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DECEMBER'];
-                        txtDate.value = `${firstDate.getDate()} ${months[firstDate.getMonth()]} ${firstDate.getFullYear()}`;
-                    }
-
-                    state.lastOsmBounds = null;
-                    const ptsOnly = rawWithTime.map(([la, lo, el]) => [la, lo, el]);
-                    const sampled = ptsOnly.filter((_, i) => i % Math.max(1, Math.floor(ptsOnly.length / 320)) === 0 || i === ptsOnly.length - 1);
-                    await loadRoute(sampled, true);
-                }
+                state.rawPoints = rawWithTime.map(([la, lo, el]) => [Number(la.toFixed(6)), Number(lo.toFixed(6)), Math.round(el * 10) / 10]);
+                state.lastOsmBounds = null;
+                const sampled = state.rawPoints.filter((_, i) => i % Math.max(1, Math.floor(state.rawPoints.length / 320)) === 0 || i === state.rawPoints.length - 1);
+                await loadRoute(sampled, true);
+                e.target.value = '';
             };
             r.readAsText(f);
         });
 
         document.querySelectorAll('.shape-btn').forEach(b => b.addEventListener('click', async () => {
-            document.querySelectorAll('.shape-btn').forEach(x => x.classList.remove('active'));
-            b.classList.add('active');
-            state.shape = b.dataset.shape;
-            await loadRoute(state.points, false);
+            document.querySelectorAll('.shape-btn').forEach(x => x.classList.remove('active')); b.classList.add('active');
+            state.shape = b.dataset.shape; await loadRoute(state.points, false);
         }));
-
         sizeSelect.addEventListener('change', async e => { state.sizeMm = +e.target.value; await loadRoute(state.points, false); });
         heightSlider.addEventListener('input', e => { state.heightScale = +e.target.value; heightVal.textContent = state.heightScale.toFixed(1) + 'x'; rebuild(); });
         widthSlider.addEventListener('input', e => { state.routeWidthMm = +e.target.value; widthVal.textContent = state.routeWidthMm.toFixed(1) + ' mm'; rebuild(); });
         filterSlider.addEventListener('input', e => { state.minArea = +e.target.value; filterVal.textContent = `${state.minArea <= 3 ? 'Fijn' : (state.minArea <= 10 ? 'Strak' : 'Grof')} (${state.minArea})`; rebuild(); });
         txtElev.addEventListener('input', () => { txtElev.value = normalizeElevText(txtElev.value); rebuild(); });
-
-        ['togWater','togNature','togCity'].forEach(id => document.getElementById(id).addEventListener('change', () => {
-            renderColorUI();
-            rebuild();
-        }));
+        ['togWater','togNature','togCity'].forEach(id => document.getElementById(id).addEventListener('change', () => { renderColorUI(); rebuild(); }));
         ['txtTitle','txtDist','txtTime','txtRunner','txtDate'].forEach(id => document.getElementById(id).addEventListener('input', rebuild));
-
         recipeBtn.addEventListener('click', sendRecipe);
-        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.8.png'; a.click(); });
+        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.9.png'; a.click(); });
 
         window.addEventListener('resize', () => { camera.aspect = viewer.clientWidth / viewer.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(viewer.clientWidth, viewer.clientHeight); });
-
         renderColorUI();
         (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
         loadRoute(state.points, true);
