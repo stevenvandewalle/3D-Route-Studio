@@ -3,424 +3,269 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Route Plaque Configurator v3.4.1</title>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <title>3D Route Plaque Preview v3.5</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { display: flex; height: 100vh; background: #0f172a; color: #f8fafc; overflow: hidden; }
-        #sidebar { width: 395px; background: #1e293b; padding: 15px 18px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid #334155; overflow-y: auto; z-index: 10; }
-        .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        h1 { font-size: 1.12rem; color: #fc4c02; }
-        .version-pill { background: #fc4c02; color: #fff; font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
-        p.sub { font-size: 0.74rem; color: #94a3b8; margin-top: 2px; }
-        .control-group { display: flex; flex-direction: column; gap: 5px; }
-        label { font-size: 0.77rem; font-weight: 600; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
-        input[type="file"], input[type="text"], select { background: #0f172a; color: #f8fafc; padding: 6px 8px; border-radius: 5px; border: 1px solid #475569; font-size: 0.77rem; width: 100%; }
-        input[type="file"] { border-style: dashed; cursor: pointer; }
-        .text-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-        .text-grid .full { grid-column: 1 / -1; }
+        #sidebar { width: 340px; background: #1e293b; padding: 16px; display: flex; flex-direction: column; gap: 12px; border-right: 1px solid #334155; overflow-y: auto; }
+        h1 { font-size: 1.05rem; color: #fc4c02; }
+        .muted { font-size: 0.75rem; color: #94a3b8; }
+        label { font-size: 0.78rem; color: #cbd5e1; display: flex; justify-content: space-between; margin-bottom: 4px; }
+        input[type="file"], input[type="text"], select { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 7px 9px; font-size: 0.8rem; }
         input[type="range"] { width: 100%; cursor: pointer; }
-        #minimapWrap { background: #0f172a; border: 1px solid #334155; border-radius: 8px; overflow: hidden; flex-shrink: 0; }
-        #minimapHeader { font-size: 0.72rem; color: #94a3b8; padding: 4px 10px; display: flex; justify-content: space-between; background: #0b1120; }
-        #minimap { width: 100%; height: 135px; z-index: 1; }
-        .shape-btns { display: flex; gap: 6px; }
-        .shape-btn { flex: 1; padding: 6px 4px; background: #0f172a; color: #cbd5e1; border: 1px solid #475569; border-radius: 6px; cursor: pointer; font-size: 0.75rem; font-weight: 600; }
-        .shape-btn.active { background: #fc4c02; color: #fff; border-color: #fc4c02; }
-        .slider-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #0f172a; padding: 7px 10px; border-radius: 6px; }
-        .slider-duo div { display: flex; flex-direction: column; gap: 3px; }
-        .slider-duo span { font-size: 0.72rem; color: #94a3b8; display: flex; justify-content: space-between; }
-        .color-row { display: flex; align-items: center; justify-content: space-between; background: #0f172a; padding: 5px 10px; border-radius: 6px; gap: 8px; }
-        .color-row span { font-size: 0.77rem; display: flex; align-items: center; gap: 6px; }
-        .slot-tag { background: #334155; color: #f8fafc; font-size: 0.66rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
-        .swatches { display: flex; gap: 6px; align-items: center; }
-        .swatch { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #475569; cursor: pointer; }
-        .swatch.active { border-color: #fc4c02; box-shadow: 0 0 0 2px rgba(252,76,2,0.45); }
-        input[type="color"] { border: none; width: 22px; height: 22px; cursor: pointer; background: none; padding: 0; }
-        .toggle-row { display: flex; gap: 12px; font-size: 0.75rem; color: #cbd5e1; background: #0f172a; padding: 6px 10px; border-radius: 6px; flex-wrap: wrap; }
-        .summary-box { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 8px 10px; font-size: 0.74rem; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
-        .btn-group { display: flex; gap: 6px; margin-top: auto; }
-        .btn { padding: 11px 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.83rem; }
-        .btn-primary { background: #fc4c02; color: white; flex: 1; }
-        .btn-secondary { background: #334155; color: #cbd5e1; }
-        #statusBadge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.71rem; font-weight: 600; background: #334155; color: #e2e8f0; }
-        #statusBadge.loading { background: #b45309; color: #fef3c7; }
-        #statusBadge.ok { background: #15803d; color: #dcfce7; }
+        .row { display: flex; gap: 6px; }
+        .btn-shape { flex: 1; padding: 7px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #cbd5e1; font-weight: 600; font-size: 0.76rem; cursor: pointer; }
+        .btn-shape.active { background: #fc4c02; border-color: #fc4c02; color: #fff; }
+        .colors { display: flex; gap: 8px; }
+        .swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #475569; cursor: pointer; }
+        .swatch.active { border-color: #fc4c02; }
+        .actions { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+        .btn-primary { width: 100%; padding: 11px; border: none; border-radius: 7px; background: #fc4c02; color: #fff; font-weight: 700; cursor: pointer; }
+        .btn-secondary { width: 100%; padding: 9px; border: 1px solid #475569; border-radius: 7px; background: #0f172a; color: #e2e8f0; font-weight: 600; cursor: pointer; font-size: 0.82rem; }
         #viewer { flex: 1; position: relative; }
-        #compassBox { position: absolute; top: 14px; right: 18px; background: rgba(15,23,42,0.9); border: 1px solid #334155; padding: 7px 12px; border-radius: 8px; font-size: 0.75rem; display: flex; align-items: center; gap: 8px; z-index: 5; }
-        #topViewBtn { background: #334155; color: #fff; border: none; padding: 4px 8px; border-radius: 4px; font-size: 0.72rem; cursor: pointer; }
-        #hint { position: absolute; bottom: 14px; right: 18px; font-size: 0.74rem; color: #64748b; pointer-events: none; }
-        #loadingModal { position: fixed; inset: 0; background: rgba(15,23,42,0.78); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
-        #loadingModal.visible { opacity: 1; pointer-events: auto; }
-        .loader-card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 24px 28px; width: 360px; text-align: center; }
-        .loader-top { display: flex; justify-content: space-between; margin-bottom: 10px; }
-        #loaderPct { font-size: 1.35rem; font-weight: 800; color: #fc4c02; }
-        .progress-track { width: 100%; height: 10px; background: #0f172a; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
-        #progressBar { height: 100%; width: 0%; background: linear-gradient(90deg, #fc4c02, #ff7b3d); transition: width 0.18s; }
-        #loaderStep { font-size: 0.78rem; color: #94a3b8; }
-        #recipeModal { position: fixed; inset: 0; background: rgba(15,23,42,0.82); display: none; align-items: center; justify-content: center; z-index: 10000; }
-        #recipeModal.visible { display: flex; }
-        .recipe-card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 20px 22px; width: 520px; max-width: 92vw; display: flex; flex-direction: column; gap: 12px; }
-        textarea#recipeJson { width: 100%; height: 220px; background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 10px; font-size: 0.73rem; }
-        .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+        #badge { position: absolute; top: 14px; right: 16px; background: rgba(15,23,42,0.88); border: 1px solid #334155; padding: 6px 10px; border-radius: 6px; font-size: 0.75rem; color: #cbd5e1; }
     </style>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script type="importmap">
         { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
     </script>
 </head>
 <body>
-    <div id="loadingModal">
-        <div class="loader-card">
-            <div class="loader-top"><span class="loader-title">3D Voorbeeld opbouwen...</span><span id="loaderPct">0%</span></div>
-            <div class="progress-track"><div id="progressBar"></div></div>
-            <div id="loaderStep">Voorbereiden...</div>
-        </div>
-    </div>
-    <div id="recipeModal">
-        <div class="recipe-card">
-            <h2>Bestelrecept klaargezet</h2>
-            <textarea id="recipeJson" readonly></textarea>
-            <div class="modal-actions">
-                <button class="btn btn-secondary" id="downloadPngBtn">Download PNG</button>
-                <button class="btn btn-secondary" id="copyJsonBtn">Kopieer JSON</button>
-                <button class="btn btn-primary" id="closeRecipeBtn">Sluiten</button>
-            </div>
-        </div>
-    </div>
-    <div id="sidebar">
+    <aside id="sidebar">
         <div>
-            <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="version-pill">v3.4.1</span></div>
-            <p class="sub">Met timeout-beveiliging &amp; fallback bij trage OSM</p>
+            <h1>3D Route Plaque Preview <span class="muted">v3.5</span></h1>
+            <p class="muted">Snelle preview · Instellingen gaan als recept naar de printmodule</p>
         </div>
-        <div class="control-group">
-            <label><span>1. Upload Strava .GPX bestand</span><span id="statusBadge">Bezig...</span></label>
+
+        <div>
+            <label><span>GPX-bestand (optioneel)</span></label>
             <input type="file" id="gpxInput" accept=".gpx">
         </div>
-        <div id="minimapWrap">
-            <div id="minimapHeader"><span>2D Controlekaart</span><span>🟢 Start · 🔴 Finish</span></div>
-            <div id="minimap"></div>
-        </div>
-        <div class="control-group">
-            <label>2. Vorm &amp; Formaat</label>
-            <div class="shape-btns">
-                <button class="shape-btn active" data-shape="square">Vierkant</button>
-                <button class="shape-btn" data-shape="rect">Rechthoek</button>
-                <button class="shape-btn" data-shape="hex">6-hoek (Vlak)</button>
+
+        <div>
+            <label><span>Vorm</span></label>
+            <div class="row">
+                <button class="btn-shape active" data-shape="square">Vierkant</button>
+                <button class="btn-shape" data-shape="rect">Rechthoek</button>
+                <button class="btn-shape" data-shape="hex">6-hoek</button>
             </div>
         </div>
-        <div class="control-group">
-            <div class="slider-duo">
-                <div><span>Formaat <strong id="sizeLabel">18 cm</strong></span><select id="sizeSelect"><option value="150">15 cm</option><option value="180" selected>18 cm</option><option value="220">22 cm (A1)</option></select></div>
-                <div><span>Terreinhoogte <strong id="heightVal">1.2x</strong></span><input type="range" id="heightSlider" min="0.3" max="4.5" step="0.1" value="1.2"></div>
-                <div><span>Lijndikte pad <strong id="routeWidthVal">1.2 mm</strong></span><input type="range" id="routeWidthSlider" min="0.6" max="2.2" step="0.1" value="1.2"></div>
-                <div><span>Vlekjes-filter <strong id="filterVal">Strak</strong></span><input type="range" id="minAreaSlider" min="1" max="18" step="1" value="7"></div>
+
+        <div>
+            <label><span>Formaat</span></label>
+            <select id="sizeSelect">
+                <option value="150">15 cm</option>
+                <option value="180" selected>18 cm</option>
+                <option value="220">22 cm</option>
+            </select>
+        </div>
+
+        <div>
+            <label><span>Hoogteschaal</span><strong id="heightVal">1.2x</strong></label>
+            <input type="range" id="heightSlider" min="0.2" max="4" step="0.1" value="1.2">
+        </div>
+
+        <div>
+            <label><span>Routedikte</span><strong id="widthVal">1.2 mm</strong></label>
+            <input type="range" id="widthSlider" min="0.6" max="2.4" step="0.1" value="1.2">
+        </div>
+
+        <div>
+            <label><span>Basis / Route (max 4 AMS-kleuren)</span></label>
+            <div class="colors">
+                <button class="swatch active" data-slot="base" data-color="#e5e2dc" style="background:#e5e2dc;" title="Lichtgrijs/Wit"></button>
+                <button class="swatch" data-slot="base" data-color="#27272a" style="background:#27272a;" title="Donker"></button>
+                <button class="swatch active" data-slot="route" data-color="#fc4c02" style="background:#fc4c02;" title="Oranje"></button>
+                <button class="swatch" data-slot="route" data-color="#dc2626" style="background:#dc2626;" title="Rood"></button>
             </div>
         </div>
-        <div class="control-group">
-            <label>3. Omgevingslagen</label>
-            <div class="toggle-row">
-                <label><input type="checkbox" id="togWater" checked> Water</label>
-                <label><input type="checkbox" id="togNature" checked> Natuur</label>
-                <label><input type="checkbox" id="togCity" checked> Stad</label>
-            </div>
+
+        <div>
+            <label><span>Titel</span></label>
+            <input type="text" id="titleInput" value="MORNING RUN">
         </div>
-        <div class="control-group">
-            <label>4. AMS Kleuren (Max. 4)</label>
-            <div class="color-row"><span><b class="slot-tag">AMS 1</b> Basis/Stad</span><div class="swatches"><div class="swatch active" style="background:#f3efe6;" data-target="city" data-color="#f3efe6"></div><div class="swatch" style="background:#e3d2b4;" data-target="city" data-color="#e3d2b4"></div><div class="swatch" style="background:#232326;" data-target="city" data-color="#232326"></div></div></div>
-            <div class="color-row"><span><b class="slot-tag">AMS 2</b> Water</span><div class="swatches"><div class="swatch active" style="background:#2563eb;" data-target="water" data-color="#2563eb"></div><input type="color" id="waterColor" value="#2563eb"></div></div>
-            <div class="color-row"><span><b class="slot-tag">AMS 3</b> Natuur</span><div class="swatches"><div class="swatch active" style="background:#2e7d32;" data-target="nature" data-color="#2e7d32"></div><input type="color" id="natureColor" value="#2e7d32"></div></div>
-            <div class="color-row"><span><b class="slot-tag">AMS 4</b> Route/Tekst</span><div class="swatches"><div class="swatch active" style="background:#fc4c02;" data-target="route" data-color="#fc4c02"></div><div class="swatch" style="background:#dc2626;" data-target="route" data-color="#dc2626"></div></div></div>
+
+        <div class="actions">
+            <button class="btn-primary" id="sendRecipeBtn">Doorgeven aan printmodule (JSON)</button>
+            <button class="btn-secondary" id="pngBtn">PNG-voorbeeld opslaan</button>
         </div>
-        <div class="control-group">
-            <label>5. Tekstpaneel (icoontjes altijd aan)</label>
-            <div class="text-grid">
-                <input type="text" id="txtTitle" class="full" value="MORNING RUN">
-                <input type="text" id="txtDist" value="20.96 KM">
-                <input type="text" id="txtTime" value="01:44:46">
-                <input type="text" id="txtElev" class="full" value="+34 M">
-                <input type="text" id="txtRunner" value="S. VANDEWALLE">
-                <input type="text" id="txtDate" value="11 OKTOBER 2026">
-            </div>
-        </div>
-        <div class="summary-box"><span>Richtprijs</span><strong id="priceLabel">€ 49,00</strong></div>
-        <div class="btn-group">
-            <button class="btn btn-primary" id="orderRecipeBtn">Recept &amp; Voorbeeld klaarmaken</button>
-            <button class="btn btn-secondary" id="pngBtn">PNG</button>
-        </div>
-    </div>
-    <div id="viewer">
-        <div id="compassBox"><span class="version-pill">v3.4.1</span><span>⬆ NOORD</span><button id="topViewBtn">Recht van boven</button></div>
-        <div id="hint">Muis: Draaien · Zoomen · Slepen</div>
-    </div>
+    </aside>
+
+    <main id="viewer">
+        <div id="badge">v3.5 · Demo geladen</div>
+    </main>
 
     <script type="module">
         import * as THREE from 'three';
         import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-        import { FontLoader } from 'three/addons/loaders/FontLoader.js';
-
-        const loadingModal = document.getElementById('loadingModal');
-        const loaderPct = document.getElementById('loaderPct');
-        const progressBar = document.getElementById('progressBar');
-        const loaderStep = document.getElementById('loaderStep');
-        let currentProgress = 0, creepTimer = null;
-
-        function showLoader(pct, stepText) {
-            loadingModal.classList.add('visible');
-            currentProgress = Math.max(0, Math.min(100, Math.round(pct)));
-            loaderPct.textContent = currentProgress + '%';
-            progressBar.style.width = currentProgress + '%';
-            if (stepText) loaderStep.textContent = stepText;
-        }
-        function startProgressCreep(capPct) {
-            stopProgressCreep();
-            creepTimer = setInterval(() => {
-                if (currentProgress < capPct) showLoader(currentProgress + 1);
-            }, 180);
-        }
-        function stopProgressCreep() { if (creepTimer) { clearInterval(creepTimer); creepTimer = null; } }
-        async function finishLoader(msg = 'Klaar!') {
-            stopProgressCreep();
-            showLoader(100, msg);
-            await new Promise(r => setTimeout(r, 250));
-            loadingModal.classList.remove('visible');
-        }
-        const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-
-        const map2d = L.map('minimap', { zoomControl: false, attributionControl: false }).setView([50.935, 5.38], 12);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map2d);
-        const mapLayerGroup = L.layerGroup().addTo(map2d);
 
         const viewer = document.getElementById('viewer');
-        const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0f172a);
-        const camera = new THREE.PerspectiveCamera(40, viewer.clientWidth / viewer.clientHeight, 2, 2500);
-        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, logarithmicDepthBuffer: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1629);
+
+        const camera = new THREE.PerspectiveCamera(40, viewer.clientWidth / viewer.clientHeight, 1, 2000);
+        camera.position.set(0, 175, 165);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
         renderer.setSize(viewer.clientWidth, viewer.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         viewer.appendChild(renderer.domElement);
-        const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
-        camera.position.set(0, 215, 190); controls.target.set(0, 4, 0); controls.update();
-        document.getElementById('topViewBtn').addEventListener('click', () => { camera.position.set(0, 310, 0.01); controls.update(); });
 
-        scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-        const sun = new THREE.DirectionalLight(0xfffaf0, 1.35); sun.position.set(-150, 230, -140); scene.add(sun);
-        const printGroup = new THREE.Group(); scene.add(printGroup);
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.target.set(0, 0, 0);
 
-        const slot1BaseMat = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.78, flatShading: true });
-        const slot2WaterMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25, flatShading: true });
-        const slot3NatureMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.76, flatShading: true });
-        const slot4RouteMat = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.32, flatShading: true });
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        const dir = new THREE.DirectionalLight(0xffffff, 1.15);
+        dir.position.set(-90, 160, 110);
+        scene.add(dir);
 
-        let loadedFont = null, currentPoints = [], currentFileName = 'demo-route.gpx';
-        let currentEnv = { waterPolys: [], waterLines: [], naturePolys: [], cityPolys: [] };
-        let lastFetchedOsmBounds = null, currentShape = 'square', demGrid = null;
-        const globalTileCache = new Map();
+        const group = new THREE.Group();
+        scene.add(group);
 
-        new FontLoader().load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', f => { loadedFont = f; if (demGrid) rebuildModel(); });
+        const state = {
+            shape: 'square',
+            sizeMm: 180,
+            heightScale: 1.2,
+            routeWidthMm: 1.2,
+            baseColor: '#e5e2dc',
+            routeColor: '#fc4c02',
+            title: 'MORNING RUN',
+            gpxName: 'demo-route.gpx',
+            points: [
+                [50.931, 5.338, 39], [50.940, 5.346, 44], [50.946, 5.368, 35],
+                [50.950, 5.398, 37], [50.954, 5.426, 41], [50.961, 5.442, 46],
+                [50.954, 5.451, 44], [50.941, 5.432, 45], [50.936, 5.366, 38]
+            ]
+        };
 
-        async function fetchWithTimeout(url, opts = {}, ms = 8000) {
-            const ctrl = new AbortController();
-            const id = setTimeout(() => ctrl.abort(), ms);
-            try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
-            finally { clearTimeout(id); }
-        }
+        function buildPreview() {
+            while (group.children.length) {
+                const obj = group.children[0];
+                obj.geometry?.dispose();
+                group.remove(obj);
+            }
 
-        function lonLatToPixelXY(lon, lat, zoom) {
-            const n = Math.pow(2, zoom), latRad = lat * Math.PI / 180;
-            return { x: (lon + 180) / 360 * n * 256, y: (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n * 256 };
-        }
+            const w = state.sizeMm * 0.72;
+            const d = state.shape === 'rect' ? w * 0.75 : w;
+            const baseMat = new THREE.MeshStandardMaterial({ color: state.baseColor, roughness: 0.75, flatShading: true });
+            const routeMat = new THREE.MeshStandardMaterial({ color: state.routeColor, roughness: 0.35 });
 
-        function loadTerrariumTileImage(zoom, xtile, ytile) {
-            const key = `${zoom}_${xtile}_${ytile}`;
-            if (globalTileCache.has(key)) return Promise.resolve(globalTileCache.get(key));
-            return new Promise(resolve => {
-                const img = new Image(); img.crossOrigin = 'Anonymous';
-                const timer = setTimeout(() => resolve(null), 5000);
-                img.onload = () => {
-                    clearTimeout(timer);
-                    try {
-                        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-                        const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
-                        const data = ctx.getImageData(0, 0, 256, 256).data;
-                        globalTileCache.set(key, data); resolve(data);
-                    } catch (_) { resolve(null); }
-                };
-                img.onerror = () => { clearTimeout(timer); resolve(null); };
-                img.src = `https://elevation-tiles-prod.s3.amazonaws.com/terrarium/${zoom}/${xtile}/${ytile}.png`;
+            // Plaquette basis
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(w, 6, d), baseMat);
+            plate.position.y = -3;
+            group.add(plate);
+
+            // Licht reliëf (snel, lokaal, zonder netwerkwachttijd)
+            const segX = 44, segZ = 32;
+            const mapD = d * 0.56;
+            const terrainGeo = new THREE.PlaneGeometry(w * 0.92, mapD, segX, segZ);
+            terrainGeo.rotateX(-Math.PI / 2);
+            const pos = terrainGeo.attributes.position;
+            const heightAt = (nx, nz) => (Math.sin(nx * 6.2) * Math.cos(nz * 5.1) * 3.5 + Math.cos((nx + nz) * 8.5) * 1.6) * state.heightScale;
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i) - d * 0.14;
+                const h = Math.max(0.4, 3.2 + heightAt(x / w, z / mapD));
+                pos.setXYZ(i, x, h, z);
+            }
+            terrainGeo.computeVertexNormals();
+            group.add(new THREE.Mesh(terrainGeo, baseMat));
+
+            // Route op het reliëf
+            const lats = state.points.map(p => p[0]), lons = state.points.map(p => p[1]);
+            const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+            const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+            const spanLat = Math.max(1e-4, maxLat - minLat), spanLon = Math.max(1e-4, maxLon - minLon);
+
+            const curvePts = state.points.map(([lat, lon]) => {
+                const x = ((lon - minLon) / spanLon - 0.5) * w * 0.78;
+                const z = (0.5 - (lat - minLat) / spanLat) * mapD * 0.78 - d * 0.14;
+                const y = Math.max(0.4, 3.2 + heightAt(x / w, z / mapD)) + 0.8;
+                return new THREE.Vector3(x, y, z);
             });
+            const curve = new THREE.CatmullRomCurve3(curvePts);
+            group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 140, state.routeWidthMm * 0.55, 8, false), routeMat));
         }
 
-        async function fetchRealTerrariumDEM(bounds, cols = 80, rows = 80, onProgress = null) {
-            const maxSpan = Math.max(bounds.maxLat - bounds.minLat, bounds.maxLon - bounds.minLon);
-            const zoom = maxSpan > 0.35 ? 10 : (maxSpan > 0.15 ? 11 : (maxSpan < 0.04 ? 13 : 12));
-            const pNW = lonLatToPixelXY(bounds.minLon, bounds.maxLat, zoom), pSE = lonLatToPixelXY(bounds.maxLon, bounds.minLat, zoom);
-            const minTx = Math.floor(pNW.x / 256), maxTx = Math.floor(pSE.x / 256), minTy = Math.floor(pNW.y / 256), maxTy = Math.floor(pSE.y / 256);
-            const tileCache = {}, tasks = [];
-            for (let tx = minTx; tx <= maxTx; tx++) for (let ty = minTy; ty <= maxTy; ty++) tasks.push({ tx, ty, key: `${tx}_${ty}` });
-            let done = 0;
-            await Promise.all(tasks.map(t => loadTerrariumTileImage(zoom, t.tx, t.ty).then(d => { tileCache[t.key] = d; done++; if (onProgress) onProgress(done / Math.max(1, tasks.length)); })));
-
-            const values = new Float32Array(cols * rows);
-            let minEle = Infinity, maxEle = -Infinity;
-            for (let r = 0; r < rows; r++) {
-                const lat = bounds.maxLat - (r / (rows - 1)) * (bounds.maxLat - bounds.minLat);
-                for (let c = 0; c < cols; c++) {
-                    const lon = bounds.minLon + (c / (cols - 1)) * (bounds.maxLon - bounds.minLon);
-                    const px = lonLatToPixelXY(lon, lat, zoom), tx = Math.floor(px.x / 256), ty = Math.floor(px.y / 256);
-                    const tile = tileCache[`${tx}_${ty}`];
-                    let ele = 0;
-                    if (tile) {
-                        const lx = Math.min(255, Math.max(0, Math.floor(px.x - tx * 256))), ly = Math.min(255, Math.max(0, Math.floor(px.y - ty * 256)));
-                        const idx = (ly * 256 + lx) * 4;
-                        ele = (tile[idx] * 256 + tile[idx + 1] + tile[idx + 2] / 256) - 32768;
-                    }
-                    if (ele < -500 || isNaN(ele)) ele = 0;
-                    values[r * cols + c] = ele;
-                    if (ele < minEle) minEle = ele; if (ele > maxEle) maxEle = ele;
-                }
-            }
-            if (!isFinite(minEle)) { minEle = 0; maxEle = 30; }
-            return { cols, rows, values, minEle, maxEle, ...bounds };
-        }
-
-        async function fetchEnvironmentOSM(bounds, forceRefresh = false) {
-            const padLat = (bounds.maxLat - bounds.minLat) * 0.15, padLon = (bounds.maxLon - bounds.minLon) * 0.15;
-            const reqBox = { s: bounds.minLat - padLat, w: bounds.minLon - padLon, n: bounds.maxLat + padLat, e: bounds.maxLon + padLon };
-            if (!forceRefresh && lastFetchedOsmBounds && bounds.minLat >= lastFetchedOsmBounds.s && bounds.maxLat <= lastFetchedOsmBounds.n && bounds.minLon >= lastFetchedOsmBounds.w && bounds.maxLon <= lastFetchedOsmBounds.e) return;
-            const bbox = `${reqBox.s},${reqBox.w},${reqBox.n},${reqBox.e}`;
-            const query = `[out:json][timeout:10];(way["natural"="water"](${bbox});way["waterway"~"canal|river"](${bbox});way["landuse"~"forest|residential"](${bbox});way["leisure"="park"](${bbox}););out qt geom;`;
-            for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-                try {
-                    const res = await fetchWithTimeout(url, { method: 'POST', body: query }, 8000);
-                    if (!res.ok) continue;
-                    const data = await res.json();
-                    const waterPolys = [], waterLines = [], naturePolys = [], cityPolys = [];
-                    (data.elements || []).forEach(el => {
-                        if (!el.geometry || el.geometry.length < 2) return;
-                        const pts = el.geometry.map(g => ({ lat: g.lat, lon: g.lon })), tags = el.tags || {};
-                        if (tags.waterway) waterLines.push({ pts, widthM: tags.waterway === 'canal' ? 75 : 30 });
-                        else if (tags.natural === 'water') waterPolys.push({ pts });
-                        else if (tags.landuse === 'forest' || tags.leisure === 'park') naturePolys.push({ pts });
-                        else if (tags.landuse === 'residential') cityPolys.push({ pts });
-                    });
-                    currentEnv = { waterPolys, waterLines, naturePolys, cityPolys };
-                    lastFetchedOsmBounds = reqBox;
-                    return;
-                } catch (_) {}
-            }
-            currentEnv = { waterPolys: [], waterLines: [], naturePolys: [], cityPolys: [] };
-        }
-
-        function getPlaqueMetrics(plateSize, shapeType) {
-            const border = 3.2;
-            if (shapeType === 'hex') {
-                const outerR = plateSize / 2, outerAp = outerR * Math.cos(Math.PI / 6), innerAp = outerAp - border, innerR = innerAp / Math.cos(Math.PI / 6), splitZ = innerAp * 0.44;
-                return { halfW: innerR, halfH: innerAp, innerApothem: innerAp, mapMinZ: -innerAp, mapMaxZ: splitZ, textMinZ: splitZ + 1.4, textMaxZ: innerAp };
-            }
-            const ohw = plateSize / 2, ohh = shapeType === 'rect' ? (plateSize * 0.72) / 2 : plateSize / 2;
-            const ihw = ohw - border, ihh = ohh - border, splitZ = ihh * 0.46;
-            return { halfW: ihw, halfH: ihh, innerHalfW: ihw, mapMinZ: -ihh, mapMaxZ: splitZ, textMinZ: splitZ + 1.5, textMaxZ: ihh };
-        }
-
-        function computeGeoWindowBounds(pts, m, shapeType) {
-            let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-            pts.forEach(p => { if (p.lat < minLat) minLat = p.lat; if (p.lat > maxLat) maxLat = p.lat; if (p.lon < minLon) minLon = p.lon; if (p.lon > maxLon) maxLon = p.lon; });
-            const midLat = (minLat + maxLat) / 2, midLon = (minLon + maxLon) / 2, cosLat = Math.cos(midLat * Math.PI / 180);
-            const mapW = m.halfW * 2, mapH = m.mapMaxZ - m.mapMinZ, aspect = mapW / mapH;
-            let latSpan = (maxLat - minLat) * 1.25 || 0.008, lonSpan = (maxLon - minLon) * 1.25 || 0.008;
-            if ((lonSpan * cosLat) / latSpan > aspect) latSpan = (lonSpan * cosLat) / aspect; else lonSpan = (latSpan * aspect) / cosLat;
-            return { minLat: midLat - latSpan / 2, maxLat: midLat + latSpan / 2, minLon: midLon - lonSpan / 2, maxLon: midLon + lonSpan / 2 };
-        }
-
-        function rebuildModel() {
-            while (printGroup.children.length) { const c = printGroup.children[0]; c.geometry?.dispose(); printGroup.remove(c); }
-            if (currentPoints.length < 2 || !demGrid) return;
-            const plateSize = parseFloat(document.getElementById('sizeSelect').value), zScale = parseFloat(document.getElementById('heightSlider').value), routeW = parseFloat(document.getElementById('routeWidthSlider').value);
-            const m = getPlaqueMetrics(plateSize, currentShape), mapW = m.halfW * 2, mapH = m.mapMaxZ - m.mapMinZ, mapCenterZ = (m.mapMinZ + m.mapMaxZ) / 2;
-            const spanM = Math.max(25, demGrid.maxEle - demGrid.minEle);
-            const getY = (x, z) => {
-                const u = Math.min(1, Math.max(0, x / mapW + 0.5)) * (demGrid.cols - 1), v = Math.min(1, Math.max(0, (z - mapCenterZ) / mapH + 0.5)) * (demGrid.rows - 1);
-                const ele = demGrid.values[Math.floor(v) * demGrid.cols + Math.floor(u)];
-                return 5.2 + Math.max(0, (ele - demGrid.minEle) / spanM) * 12 * zScale;
+        function exportRecipe() {
+            const payload = {
+                schema: 'route-plaque-recipe/v1',
+                gpx_filename: state.gpxName,
+                shape: state.shape,
+                size_mm: state.sizeMm,
+                height_scale: state.heightScale,
+                route_width_mm: state.routeWidthMm,
+                colors: { base: state.baseColor, route: state.routeColor },
+                text: { title: state.title, icons_always_on: true },
+                point_count: state.points.length
             };
-
-            const baseGeo = new THREE.BoxGeometry(plateSize, 4.6, currentShape === 'rect' ? plateSize * 0.72 : plateSize);
-            const baseMesh = new THREE.Mesh(baseGeo, slot1BaseMat); baseMesh.position.y = 2.3; printGroup.add(baseMesh);
-
-            const tGeo = new THREE.PlaneGeometry(mapW, mapH, 48, 40); tGeo.rotateX(-Math.PI / 2);
-            const pos = tGeo.attributes.position;
-            for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i) + mapCenterZ; pos.setXYZ(i, x, getY(x, z), z); }
-            tGeo.computeVertexNormals(); printGroup.add(new THREE.Mesh(tGeo, slot1BaseMat));
-
-            const pts3 = currentPoints.map(p => new THREE.Vector3(((p.lon - demGrid.minLon) / (demGrid.maxLon - demGrid.minLon) - 0.5) * mapW, getY(0, mapCenterZ) + 0.9, mapCenterZ + ((demGrid.maxLat - p.lat) / (demGrid.maxLat - demGrid.minLat) - 0.5) * mapH));
-            const curve = new THREE.CatmullRomCurve3(pts3);
-            printGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(300, pts3.length * 2), routeW * 0.55, 6, false), slot4RouteMat));
+            window.RoutePlaqueRecipe = payload;
+            window.parent?.postMessage({ type: 'ROUTE_PLAQUE_RECIPE', payload }, '*');
+            document.dispatchEvent(new CustomEvent('routePlaqueRecipe', { detail: payload }));
+            console.log('Recipe voor printmodule:', payload);
+            alert('Recept klaargezet in window.RoutePlaqueRecipe (en verstuurd via postMessage).');
         }
 
-        async function processNewRoute(nameStr, pts, isNew = true) {
-            try {
-                showLoader(10, 'GPX verwerken...');
-                document.getElementById('statusBadge').textContent = 'Laden...';
-                currentPoints = pts;
-                if (isNew) { lastFetchedOsmBounds = null; document.getElementById('txtTitle').value = nameStr.toUpperCase().slice(0, 26); }
-                const m = getPlaqueMetrics(parseFloat(document.getElementById('sizeSelect').value), currentShape);
-                const bounds = computeGeoWindowBounds(pts, m, currentShape);
+        document.querySelectorAll('.btn-shape').forEach(btn => btn.addEventListener('click', () => {
+            document.querySelectorAll('.btn-shape').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.shape = btn.dataset.shape;
+            buildPreview();
+        }));
 
-                mapLayerGroup.clearLayers();
-                const latlngs = pts.map(p => [p.lat, p.lon]);
-                const poly = L.polyline(latlngs, { color: '#fc4c02', weight: 3 }).addTo(mapLayerGroup);
-                map2d.fitBounds(poly.getBounds(), { padding: [12, 12] });
+        document.querySelectorAll('.swatch').forEach(sw => sw.addEventListener('click', () => {
+            const { slot, color } = sw.dataset;
+            document.querySelectorAll(`.swatch[data-slot="${slot}"]`).forEach(s => s.classList.remove('active'));
+            sw.classList.add('active');
+            if (slot === 'base') state.baseColor = color;
+            if (slot === 'route') state.routeColor = color;
+            buildPreview();
+        }));
 
-                showLoader(25, 'Hoogtekaart laden...');
-                demGrid = await fetchRealTerrariumDEM(bounds, 72, 72, f => showLoader(25 + Math.round(f * 30), 'Hoogtekaart laden...'));
-
-                showLoader(60, 'Omgeving ophalen (max 8s)...'); startProgressCreep(88);
-                await fetchEnvironmentOSM(bounds, isNew); stopProgressCreep();
-
-                showLoader(94, '3D-voorbeeld opbouwen...'); await nextFrame();
-                rebuildModel();
-                document.getElementById('statusBadge').textContent = 'Klaar';
-                document.getElementById('statusBadge').className = 'ok';
-                await finishLoader('Klaar!');
-            } catch (e) {
-                stopProgressCreep();
-                rebuildModel();
-                await finishLoader('Geladen met fallback');
-            }
-        }
+        document.getElementById('sizeSelect').addEventListener('change', e => { state.sizeMm = +e.target.value; buildPreview(); });
+        document.getElementById('heightSlider').addEventListener('input', e => { state.heightScale = +e.target.value; document.getElementById('heightVal').textContent = state.heightScale.toFixed(1) + 'x'; buildPreview(); });
+        document.getElementById('widthSlider').addEventListener('input', e => { state.routeWidthMm = +e.target.value; document.getElementById('widthVal').textContent = state.routeWidthMm.toFixed(1) + ' mm'; buildPreview(); });
+        document.getElementById('titleInput').addEventListener('input', e => { state.title = e.target.value; });
+        document.getElementById('sendRecipeBtn').addEventListener('click', exportRecipe);
+        document.getElementById('pngBtn').addEventListener('click', () => {
+            renderer.render(scene, camera);
+            const a = document.createElement('a');
+            a.href = renderer.domElement.toDataURL('image/png');
+            a.download = 'route-preview.png';
+            a.click();
+        });
 
         document.getElementById('gpxInput').addEventListener('change', e => {
-            const file = e.target.files[0]; if (!file) return;
-            currentFileName = file.name;
+            const file = e.target.files?.[0];
+            if (!file) return;
+            state.gpxName = file.name;
             const reader = new FileReader();
-            reader.onload = async ev => {
+            reader.onload = ev => {
                 const xml = new DOMParser().parseFromString(ev.target.result, 'text/xml');
-                const trkpts = xml.getElementsByTagName('trkpt'), pts = [];
-                for (let i = 0; i < trkpts.length; i++) pts.push({ lat: parseFloat(trkpts[i].getAttribute('lat')), lon: parseFloat(trkpts[i].getAttribute('lon')), ele: parseFloat(trkpts[i].getElementsByTagName('ele')[0]?.textContent || 0) });
-                if (pts.length > 1) await processNewRoute(file.name.replace(/\.gpx$/i, ''), pts.filter((_, i) => i % Math.max(1, Math.floor(pts.length / 400)) === 0), true);
+                const trkpts = Array.from(xml.getElementsByTagName('trkpt'));
+                const pts = trkpts.map(pt => [
+                    parseFloat(pt.getAttribute('lat')),
+                    parseFloat(pt.getAttribute('lon')),
+                    parseFloat(pt.getElementsByTagName('ele')[0]?.textContent || 0)
+                ]).filter(([lat, lon]) => !Number.isNaN(lat) && !Number.isNaN(lon));
+                if (pts.length > 1) {
+                    const step = Math.max(1, Math.floor(pts.length / 250));
+                    state.points = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+                    buildPreview();
+                }
             };
             reader.readAsText(file);
         });
 
-        document.querySelectorAll('.shape-btn').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.shape-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); currentShape = b.dataset.shape; rebuildModel(); }));
-        document.querySelectorAll('.swatch').forEach(s => s.addEventListener('click', () => {
-            const { target, color } = s.dataset; s.parentElement.querySelectorAll('.swatch').forEach(x => x.classList.remove('active')); s.classList.add('active');
-            if (target === 'water') slot2WaterMat.color.set(color); if (target === 'nature') slot3NatureMat.color.set(color); if (target === 'city') slot1BaseMat.color.set(color); if (target === 'route') slot4RouteMat.color.set(color);
-        }));
-        ['sizeSelect', 'heightSlider', 'routeWidthSlider', 'minAreaSlider', 'togWater', 'togNature', 'togCity', 'txtTitle', 'txtDist', 'txtTime', 'txtElev', 'txtRunner', 'txtDate'].forEach(id => document.getElementById(id).addEventListener('input', rebuildModel));
-
-        const recipeModal = document.getElementById('recipeModal');
-        document.getElementById('orderRecipeBtn').addEventListener('click', () => {
-            document.getElementById('recipeJson').value = JSON.stringify({ schema: 'route-plaque-recipe/v1', file: currentFileName, shape: currentShape, size_mm: +document.getElementById('sizeSelect').value, text: { title: txtTitle.value, dist: txtDist.value, time: txtTime.value, elev: txtElev.value, icons_enabled: true } }, null, 2);
-            recipeModal.classList.add('visible');
+        window.addEventListener('resize', () => {
+            camera.aspect = viewer.clientWidth / viewer.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(viewer.clientWidth, viewer.clientHeight);
         });
-        document.getElementById('closeRecipeBtn').addEventListener('click', () => recipeModal.classList.remove('visible'));
-        document.getElementById('copyJsonBtn').addEventListener('click', () => navigator.clipboard?.writeText(document.getElementById('recipeJson').value));
-        document.getElementById('pngBtn').addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview.png'; a.click(); });
-        document.getElementById('downloadPngBtn').addEventListener('click', () => document.getElementById('pngBtn').click());
 
-        (function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); })();
-        const demo = [[50.9310,5.3380,39],[50.9395,5.3460,44],[50.9455,5.3680,35],[50.9495,5.3980,37],[50.9535,5.4260,41],[50.9610,5.4420,46],[50.9540,5.4510,44],[50.9410,5.4320,45],[50.9365,5.4050,37],[50.9360,5.3660,38],[50.9310,5.3380,39]];
-        processNewRoute('MORNING RUN', demo.map(c => ({ lat: c[0], lon: c[1], ele: c[2] })), true);
+        buildPreview();
+        (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
     </script>
 </body>
 </html>
