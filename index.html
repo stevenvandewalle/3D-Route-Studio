@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Route Plaque Studio v3.6.2</title>
+    <title>3D Route Plaque Studio v3.6.3</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { display: flex; height: 100vh; background: #0f172a; color: #f8fafc; overflow: hidden; }
@@ -78,8 +78,8 @@
 <body>
     <aside id="sidebar">
         <div>
-            <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="pill">v3.6.2</span></div>
-            <p class="sub">Hogere DEM-resolutie · Gesloten randen · Werkend filter · Max 4 AMS-kleuren</p>
+            <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="pill">v3.6.3</span></div>
+            <p class="sub">Volledige kaartdetails (gedrapeerd op heuvels) · Gesloten randen · Max 4 kleuren</p>
         </div>
 
         <div class="group">
@@ -101,7 +101,7 @@
                 <div><span>Formaat</span><select id="sizeSelect"><option value="150">15 cm</option><option value="180" selected>18 cm</option><option value="220">22 cm</option></select></div>
                 <div><span>Hoogte <strong id="heightVal">1.2x</strong></span><input type="range" id="heightSlider" min="0.3" max="4.0" step="0.1" value="1.2"></div>
                 <div><span>Route <strong id="widthVal">1.2 mm</strong></span><input type="range" id="widthSlider" min="0.6" max="2.2" step="0.1" value="1.2"></div>
-                <div><span>Filter <strong id="filterVal">Strak (7)</strong></span><input type="range" id="filterSlider" min="1" max="24" step="1" value="7"></div>
+                <div><span>Filter <strong id="filterVal">Strak (5)</strong></span><input type="range" id="filterSlider" min="1" max="24" step="1" value="5"></div>
             </div>
         </div>
 
@@ -172,7 +172,7 @@
         const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0f172a);
         const camera = new THREE.PerspectiveCamera(40, viewer.clientWidth / viewer.clientHeight, 1, 2500);
         camera.position.set(0, 215, 190);
-        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, logarithmicDepthBuffer: true });
         renderer.setSize(viewer.clientWidth, viewer.clientHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         viewer.appendChild(renderer.domElement);
@@ -180,11 +180,13 @@
         controls.enableDamping = true; controls.target.set(0, 4, 0);
         document.getElementById('topBtn').addEventListener('click', () => { camera.position.set(0, 310, 0.01); controls.update(); });
 
-        scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-        const sun = new THREE.DirectionalLight(0xfffaf0, 1.35); sun.position.set(-150, 230, -140); scene.add(sun);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+        const sun = new THREE.DirectionalLight(0xfffaf0, 1.38); sun.position.set(-150, 230, -140); scene.add(sun);
+        const fill = new THREE.DirectionalLight(0xcbd5e1, 0.35); fill.position.set(140, 110, 150); scene.add(fill);
         const root = new THREE.Group(); scene.add(root);
 
         const matBase   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.78, flatShading: false });
+        const matCity   = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.75, flatShading: true });
         const matWater  = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25, flatShading: true });
         const matNature = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.76, flatShading: true });
         const matRoute  = new THREE.MeshStandardMaterial({ color: 0xfc4c02, roughness: 0.32, flatShading: true });
@@ -193,7 +195,7 @@
         new FontLoader().load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', f => { font = f; rebuild(); });
 
         const state = {
-            shape: 'square', sizeMm: 180, heightScale: 1.2, routeWidthMm: 1.2, minArea: 7,
+            shape: 'square', sizeMm: 180, heightScale: 1.2, routeWidthMm: 1.2, minArea: 5,
             gpxName: 'demo-route.gpx',
             points: [
                 [50.931,5.338,39],[50.940,5.346,44],[50.946,5.368,35],[50.950,5.398,37],
@@ -205,10 +207,9 @@
 
         const badge = document.getElementById('badge');
         const setBadge = (t, cls = '') => { badge.textContent = t; badge.className = cls; };
-
         const normalizeElevText = (val) => val.replace(/^\+\s*/, '').trim();
 
-        async function fetchTimeout(url, opts = {}, ms = 6000) {
+        async function fetchTimeout(url, opts = {}, ms = 12000) {
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort(), ms);
             try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
@@ -229,7 +230,7 @@
                 const tx = minTx + (k % (maxTx - minTx + 1)), ty = minTy + Math.floor(k / (maxTx - minTx + 1));
                 return new Promise(res => {
                     const img = new Image(); img.crossOrigin = 'Anonymous';
-                    const t = setTimeout(() => res(), 4000);
+                    const t = setTimeout(() => res(), 4500);
                     img.onload = () => { clearTimeout(t); try { const c = document.createElement('canvas'); c.width = c.height = 256; const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0); tiles[`${tx}_${ty}`] = ctx.getImageData(0, 0, 256, 256).data; } catch (_) {} res(); };
                     img.onerror = () => { clearTimeout(t); res(); };
                     img.src = `https://elevation-tiles-prod.s3.amazonaws.com/terrarium/${z}/${tx}/${ty}.png`;
@@ -255,7 +256,6 @@
                 }
             }
 
-            // Licht 3x3 smoothing tegen blokkerige satelliet-driehoekjes
             const values = new Float32Array(cols * rows);
             for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
@@ -273,22 +273,78 @@
             return { cols, rows, values, minEle: Number.isFinite(minEle) ? minEle : 0, maxEle: Number.isFinite(maxEle) ? maxEle : 30, ...bounds };
         }
 
+        // Verbind losse outer-ways van grote OSM-relations (zoals Bokrijk, grote bossen en waterpartijen)
+        function stitchRelationRings(members) {
+            const segs = [];
+            (members || []).forEach(m => {
+                if (m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry && m.geometry.length >= 2) {
+                    segs.push(m.geometry.map(g => [g.lat, g.lon]));
+                }
+            });
+            const rings = [];
+            const same = (a, b) => Math.abs(a[0] - b[0]) < 3e-5 && Math.abs(a[1] - b[1]) < 3e-5;
+            while (segs.length) {
+                let curr = segs.shift(), merged = true;
+                while (merged) {
+                    merged = false;
+                    for (let i = 0; i < segs.length; i++) {
+                        const s = segs[i], h = curr[0], t = curr[curr.length - 1];
+                        if (same(t, s[0])) { curr = curr.concat(s.slice(1)); segs.splice(i, 1); merged = true; break; }
+                        if (same(t, s[s.length - 1])) { curr = curr.concat(s.slice(0, -1).reverse()); segs.splice(i, 1); merged = true; break; }
+                        if (same(h, s[s.length - 1])) { curr = s.slice(0, -1).concat(curr); segs.splice(i, 1); merged = true; break; }
+                        if (same(h, s[0])) { curr = s.slice(1).reverse().concat(curr); segs.splice(i, 1); merged = true; break; }
+                    }
+                }
+                if (curr.length >= 4 && Math.hypot(curr[0][0] - curr[curr.length - 1][0], curr[0][1] - curr[curr.length - 1][1]) < 3e-4) {
+                    rings.push(curr);
+                }
+            }
+            return rings;
+        }
+
         async function loadOSM(bounds) {
             const bbox = `${bounds.minLat},${bounds.minLon},${bounds.maxLat},${bounds.maxLon}`;
-            const q = `[out:json][timeout:8];(way["natural"="water"](${bbox});way["waterway"~"canal|river"](${bbox});way["landuse"~"forest|residential"](${bbox});way["leisure"="park"](${bbox}););out qt geom;`;
+            const q = `[out:json][timeout:14];(
+                way["natural"="water"](${bbox});
+                relation["natural"="water"](${bbox});
+                way["waterway"~"canal|river"](${bbox});
+                way["landuse"~"forest|meadow"](${bbox});
+                relation["landuse"="forest"](${bbox});
+                way["natural"="wood"](${bbox});
+                relation["natural"="wood"](${bbox});
+                way["leisure"~"park|nature_reserve"](${bbox});
+                way["landuse"~"residential|commercial|industrial|retail"](${bbox});
+                relation["landuse"~"residential|commercial|industrial"](${bbox});
+            );out body geom;`;
+
             for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
                 try {
-                    const r = await fetchTimeout(url, { method: 'POST', body: q }, 6000);
+                    const r = await fetchTimeout(url, { method: 'POST', body: q }, 12000);
                     if (!r.ok) continue;
                     const j = await r.json();
                     const waterPolys = [], waterLines = [], naturePolys = [], cityPolys = [];
                     (j.elements || []).forEach(el => {
-                        if (!el.geometry || el.geometry.length < 2) return;
-                        const pts = el.geometry.map(g => [g.lat, g.lon]), tags = el.tags || {};
-                        if (tags.waterway) waterLines.push(pts);
-                        else if (tags.natural === 'water') waterPolys.push(pts);
-                        else if (tags.landuse === 'forest' || tags.leisure === 'park') naturePolys.push(pts);
-                        else if (tags.landuse === 'residential') cityPolys.push(pts);
+                        const tags = el.tags || {};
+                        const lu = tags.landuse || '', nat = tags.natural || '', leis = tags.leisure || '', ww = tags.waterway || '';
+                        const isWaterLine = ww === 'canal' || ww === 'river';
+                        const isWaterArea = nat === 'water' || ww === 'riverbank';
+                        const isNature = lu === 'forest' || lu === 'meadow' || nat === 'wood' || leis === 'park' || leis === 'nature_reserve';
+                        const isCity = /residential|commercial|industrial|retail/.test(lu);
+
+                        if (el.type === 'way' && el.geometry && el.geometry.length >= 2) {
+                            const pts = el.geometry.map(g => [g.lat, g.lon]);
+                            if (isWaterLine) waterLines.push(pts);
+                            else if (isWaterArea && pts.length >= 3) waterPolys.push(pts);
+                            else if (isNature && pts.length >= 3) naturePolys.push(pts);
+                            else if (isCity && pts.length >= 3) cityPolys.push(pts);
+                        } else if (el.type === 'relation' && el.members) {
+                            const rings = stitchRelationRings(el.members);
+                            rings.forEach(pts => {
+                                if (isWaterArea) waterPolys.push(pts);
+                                else if (isNature) naturePolys.push(pts);
+                                else if (isCity) cityPolys.push(pts);
+                            });
+                        }
                     });
                     return { waterPolys, waterLines, naturePolys, cityPolys };
                 } catch (_) {}
@@ -298,8 +354,8 @@
 
         function getBounds(pts) {
             const lats = pts.map(p => p[0]), lons = pts.map(p => p[1]);
-            const padLat = Math.max(0.008, (Math.max(...lats) - Math.min(...lats)) * 0.25);
-            const padLon = Math.max(0.012, (Math.max(...lons) - Math.min(...lons)) * 0.25);
+            const padLat = Math.max(0.008, (Math.max(...lats) - Math.min(...lats)) * 0.24);
+            const padLon = Math.max(0.012, (Math.max(...lons) - Math.min(...lons)) * 0.24);
             return { minLat: Math.min(...lats) - padLat, maxLat: Math.max(...lats) + padLat, minLon: Math.min(...lons) - padLon, maxLon: Math.max(...lons) + padLon };
         }
 
@@ -307,6 +363,50 @@
             let a = 0;
             for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j][0] + pts[i][0]) * (pts[j][1] - pts[i][1]);
             return Math.abs(a) * 0.5;
+        }
+
+        // Echte Sutherland-Hodgman 2D polygon-clipping tegen het kaartvenster (inclusief 6-hoek)
+        function clipHalfPlane(poly, nx, nz, d) {
+            const out = [];
+            for (let i = 0; i < poly.length; i++) {
+                const curr = poly[i], prev = poly[(i + poly.length - 1) % poly.length];
+                const cVal = nx * curr[0] + nz * curr[1] - d;
+                const pVal = nx * prev[0] + nz * prev[1] - d;
+                const cIn = cVal <= 0, pIn = pVal <= 0;
+                if (cIn !== pIn) {
+                    const t = pVal / (pVal - cVal);
+                    out.push([prev[0] + (curr[0] - prev[0]) * t, prev[1] + (curr[1] - prev[1]) * t]);
+                }
+                if (cIn) out.push(curr);
+            }
+            return out;
+        }
+
+        function clipPolyToBox(ptsXZ, minX, maxX, minZ, maxZ) {
+            let p = ptsXZ;
+            p = clipHalfPlane(p, -1, 0, -minX);
+            if (p.length < 3) return [];
+            p = clipHalfPlane(p,  1, 0,  maxX);
+            if (p.length < 3) return [];
+            p = clipHalfPlane(p,  0, -1, -minZ);
+            if (p.length < 3) return [];
+            p = clipHalfPlane(p,  0,  1,  maxZ);
+            return p.length >= 3 ? p : [];
+        }
+
+        // Onderverdeel lange polygonzijden zodat grote bossen vloeiend over heuvels meebuigen!
+        function densifyXZ(poly, step = 2.5) {
+            const out = [];
+            for (let i = 0; i < poly.length; i++) {
+                const a = poly[i], b = poly[(i + 1) % poly.length];
+                const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                const n = Math.max(1, Math.ceil(dist / step));
+                for (let s = 0; s < n; s++) {
+                    const t = s / n;
+                    out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+                }
+            }
+            return out;
         }
 
         function clipLatLonLine(pts, bounds) {
@@ -331,6 +431,33 @@
             root.add(new THREE.Mesh(geo, mat));
         }
 
+        // CRUCIALE FIX: Drapeert elk bos-, stads- en waterpolygoon over het ECHTE 3D-terrein (yAt(x, z) + lift),
+        // zodat details rechts en bovenaan op hogere heuvels NOOIT meer onder het witte terrein verdwijnen!
+        function addDrapedPolygon(ptsXZ, yAt, liftMM, bottomY, mat) {
+            if (ptsXZ.length < 3) return;
+            const dense = densifyXZ(ptsXZ, 2.5);
+            const sh = new THREE.Shape();
+            dense.forEach(([x, z], i) => i === 0 ? sh.moveTo(x, -z) : sh.lineTo(x, -z));
+            sh.closePath();
+
+            const slabDepth = 1.0;
+            const geo = new THREE.ExtrudeGeometry(sh, { depth: slabDepth, bevelEnabled: false });
+            geo.rotateX(-Math.PI / 2);
+
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+                if (vy > slabDepth * 0.5) {
+                    pos.setY(i, yAt(vx, vz) + liftMM);
+                } else {
+                    pos.setY(i, bottomY);
+                }
+            }
+            pos.needsUpdate = true;
+            geo.computeVertexNormals();
+            root.add(new THREE.Mesh(geo, mat));
+        }
+
         function addClosedTerrainBlock(mapW, mapD, mapCenterZ, yAt, bottomY, mat) {
             const segX = 120, segZ = 96;
             const geo = new THREE.PlaneGeometry(mapW, mapD, segX, segZ);
@@ -347,7 +474,6 @@
             geo.computeVertexNormals();
             root.add(new THREE.Mesh(geo, mat));
 
-            // Gesloten zijkanten + bodem rond het reliëfblok
             const wallPos = [], wallIdx = [];
             const pushQuad = (a, b, c, d) => {
                 const base = wallPos.length / 3;
@@ -382,7 +508,6 @@
             if (kind === 'dist') {
                 addShapePrism([[cx-r*.7,z-r*.18],[cx+r*.35,z-r*.18],[cx+r*.35,z-r*.55],[cx+r*.95,z],[cx+r*.35,z+r*.55],[cx+r*.35,z+r*.18],[cx-r*.7,z+r*.18]], y, y + 0.7, mat);
             } else if (kind === 'time') {
-                // Klok-icoon: buitenring + uur- en minuutwijzer
                 const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.62, r * 0.14, 10, 24), mat);
                 ring.rotation.x = Math.PI / 2; ring.position.set(cx, y + 0.45, z); root.add(ring);
                 addShapePrism([[cx-r*.08,z-r*.42],[cx+r*.08,z-r*.42],[cx+r*.08,z+r*.05],[cx-r*.08,z+r*.05]], y, y + 0.75, mat);
@@ -418,8 +543,10 @@
             if (!state.dem) return;
             const size = state.sizeMm * 0.78, depth = state.shape === 'rect' ? size * 0.72 : size;
             const mapW = size - 8, mapD = depth * 0.56, mapCenterZ = -depth * 0.14;
-            const mapMinX = -mapW / 2, mapMaxX = mapW / 2, mapMinZ = mapCenterZ - mapD / 2, mapMaxZ = mapCenterZ + mapD / 2;
-            const span = Math.max(25, state.dem.maxEle - state.dem.minEle);
+            const inset = 0.4;
+            const mapMinX = -mapW / 2 + inset, mapMaxX = mapW / 2 - inset;
+            const mapMinZ = mapCenterZ - mapD / 2 + inset, mapMaxZ = mapCenterZ + mapD / 2 - inset;
+            const span = Math.max(35, state.dem.maxEle - state.dem.minEle);
 
             const yAt = (x, z) => {
                 const u = Math.min(1, Math.max(0, x / mapW + 0.5)) * (state.dem.cols - 1);
@@ -440,45 +567,64 @@
 
             addClosedTerrainBlock(mapW, mapD, mapCenterZ, yAt, 4.4, matBase);
 
-            const clampXZ = (x, z) => [Math.min(mapMaxX, Math.max(mapMinX, x)), Math.min(mapMaxZ, Math.max(mapMinZ, z))];
-            const toXZ = (lat, lon) => clampXZ(
+            const rawToXZ = (lat, lon) => [
                 ((lon - state.dem.minLon) / (state.dem.maxLon - state.dem.minLon) - 0.5) * mapW,
                 mapCenterZ + ((state.dem.maxLat - lat) / (state.dem.maxLat - state.dem.minLat) - 0.5) * mapD
-            );
-            const clipPoly = (pts) => pts.map(([la, lo]) => toXZ(la, lo)).filter(([x, z]) => x >= mapMinX && x <= mapMaxX && z >= mapMinZ && z <= mapMaxZ);
+            ];
 
-            // Filter-schuif heeft direct effect op minimaal polygoonoppervlak (in mm²)
-            const minAreaMm2 = state.minArea * 1.6;
+            const prepareClippedPolys = (rawList, minAreaThreshold) => {
+                const valid = [];
+                for (const pts of rawList) {
+                    const clipped = clipPolyToBox(pts.map(([la, lo]) => rawToXZ(la, lo)), mapMinX, mapMaxX, mapMinZ, mapMaxZ);
+                    if (clipped.length >= 3) {
+                        const area = polyAreaXZ(clipped);
+                        if (area >= minAreaThreshold) valid.push({ clipped, area });
+                    }
+                }
+                // Grootste bossen/stadszones eerst zodat belangrijke gebieden over de HELE kaart altijd getoond worden!
+                valid.sort((a, b) => b.area - a.area);
+                return valid.slice(0, 350);
+            };
 
-            if (document.getElementById('togNature').checked) {
-                state.env.naturePolys.slice(0, 120).forEach(pts => {
-                    const poly = clipPoly(pts);
-                    if (poly.length >= 3 && polyAreaXZ(poly) >= minAreaMm2) addShapePrism(poly, 4.4, Math.max(5.1, yAt(poly[0][0], poly[0][1]) + 0.25), matNature);
+            const minAreaMm2 = state.minArea * 1.1;
+
+            if (document.getElementById('togCity').checked) {
+                prepareClippedPolys(state.env.cityPolys, minAreaMm2 * 1.3).forEach(({ clipped }) => {
+                    addDrapedPolygon(clipped, yAt, 0.38, 4.45, matCity);
                 });
             }
-            if (document.getElementById('togCity').checked) {
-                state.env.cityPolys.slice(0, 120).forEach(pts => {
-                    const poly = clipPoly(pts);
-                    if (poly.length >= 3 && polyAreaXZ(poly) >= minAreaMm2 * 1.4) addShapePrism(poly, 4.4, Math.max(4.95, yAt(poly[0][0], poly[0][1]) + 0.12), matBase);
+            if (document.getElementById('togNature').checked) {
+                prepareClippedPolys(state.env.naturePolys, minAreaMm2).forEach(({ clipped }) => {
+                    addDrapedPolygon(clipped, yAt, 0.42, 4.45, matNature);
                 });
             }
             if (document.getElementById('togWater').checked) {
-                state.env.waterPolys.slice(0, 80).forEach(pts => {
-                    const poly = clipPoly(pts);
-                    if (poly.length >= 3 && polyAreaXZ(poly) >= minAreaMm2 * 0.5) addShapePrism(poly, 4.4, Math.max(4.9, yAt(poly[0][0], poly[0][1]) - 0.05), matWater);
+                prepareClippedPolys(state.env.waterPolys, minAreaMm2 * 0.5).forEach(({ clipped }) => {
+                    addDrapedPolygon(clipped, yAt, 0.46, 4.45, matWater);
                 });
-                state.env.waterLines.slice(0, 90).forEach(pts => {
+                state.env.waterLines.forEach(pts => {
                     clipLatLonLine(pts, state.dem).forEach(seg => {
-                        const v3 = seg.map(([la, lo]) => { const [x, z] = toXZ(la, lo); return new THREE.Vector3(x, Math.max(4.9, yAt(x, z) - 0.08), z); });
-                        if (v3.length > 1) root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v3), Math.min(80, v3.length * 2), 0.9, 5, false), matWater));
+                        const v3 = seg.map(([la, lo]) => {
+                            const [rx, rz] = rawToXZ(la, lo);
+                            const x = Math.min(mapMaxX, Math.max(mapMinX, rx));
+                            const z = Math.min(mapMaxZ, Math.max(mapMinZ, rz));
+                            return new THREE.Vector3(x, yAt(x, z) + 0.45, z);
+                        });
+                        if (v3.length > 1) root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v3), Math.min(100, v3.length * 2), 0.9, 5, false), matWater));
                     });
                 });
             }
 
-            const routeV3 = state.points.map(([la, lo]) => { const [x, z] = toXZ(la, lo); return new THREE.Vector3(x, yAt(x, z) + 0.7, z); });
-            root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(routeV3), Math.min(320, routeV3.length * 2), state.routeWidthMm * 0.5, 6, false), matRoute));
+            // Route ligt overal net boven stad/groen/water (+0.85 mm t.o.v. terrein)
+            const routeV3 = state.points.map(([la, lo]) => {
+                const [rx, rz] = rawToXZ(la, lo);
+                const x = Math.min(mapMaxX, Math.max(mapMinX, rx));
+                const z = Math.min(mapMaxZ, Math.max(mapMinZ, rz));
+                return new THREE.Vector3(x, yAt(x, z) + 0.85, z);
+            });
+            root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(routeV3), Math.min(340, routeV3.length * 2), state.routeWidthMm * 0.5, 6, false), matRoute));
 
-            const textZ = mapMaxZ + (depth - mapD) * 0.42;
+            const textZ = (mapCenterZ + mapD / 2) + (depth - mapD) * 0.42;
             const textMaxW = mapW * 0.92;
             addText(document.getElementById('txtTitle').value, 4.4, 0, textZ - 6.5, textMaxW, matRoute, null);
             const elevClean = normalizeElevText(document.getElementById('txtElev').value);
@@ -499,7 +645,7 @@
                 size_mm: state.sizeMm,
                 height_scale: state.heightScale,
                 route_width_mm: state.routeWidthMm,
-                min_area_mm2: state.minArea * 1.6,
+                min_area_mm2: state.minArea * 1.1,
                 layers: { water: togWater.checked, nature: togNature.checked, city: togCity.checked },
                 colors: { base: '#' + matBase.color.getHexString(), water: '#' + matWater.color.getHexString(), nature: '#' + matNature.color.getHexString(), route: '#' + matRoute.color.getHexString() },
                 text: { title: txtTitle.value, distance: txtDist.value, time: txtTime.value, elevation: normalizeElevText(txtElev.value), runner: txtRunner.value, date: txtDate.value, icons_always_on: true }
@@ -511,14 +657,21 @@
         }
 
         async function loadRoute(pts) {
-            setBadge('Laden...', 'warn');
+            setBadge('Terrein laden...', 'warn');
             state.points = pts;
             const bounds = getBounds(pts);
             state.dem = await loadDEM(bounds);
             rebuild();
+            setBadge('Omgeving laden...', 'warn');
             state.env = await loadOSM(bounds);
             rebuild();
             setBadge('Klaar', 'ok');
+        }
+
+        function haversineKm(lat1, lon1, lat2, lon2) {
+            const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         }
 
         document.getElementById('gpxInput').addEventListener('change', e => {
@@ -526,10 +679,31 @@
             const r = new FileReader();
             r.onload = async ev => {
                 const xml = new DOMParser().parseFromString(ev.target.result, 'text/xml');
-                const pts = Array.from(xml.getElementsByTagName('trkpt')).map(p => [parseFloat(p.getAttribute('lat')), parseFloat(p.getAttribute('lon')), parseFloat(p.getElementsByTagName('ele')[0]?.textContent || 0)]).filter(([a, b]) => !Number.isNaN(a) && !Number.isNaN(b));
+                const trkpts = Array.from(xml.getElementsByTagName('trkpt'));
+                let firstTime = null, lastTime = null;
+                const pts = [];
+                for (const p of trkpts) {
+                    const lat = parseFloat(p.getAttribute('lat')), lon = parseFloat(p.getAttribute('lon'));
+                    if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+                    const ele = parseFloat(p.getElementsByTagName('ele')[0]?.textContent || 0);
+                    const tNode = p.getElementsByTagName('time')[0];
+                    if (tNode) { const d = new Date(tNode.textContent); if (!Number.isNaN(d.getTime())) { if (!firstTime) firstTime = d; lastTime = d; } }
+                    pts.push([lat, lon, ele]);
+                }
                 if (pts.length > 1) {
-                    txtTitle.value = f.name.replace(/\.gpx$/i, '').toUpperCase().slice(0, 26);
-                    await loadRoute(pts.filter((_, i) => i % Math.max(1, Math.floor(pts.length / 260)) === 0));
+                    let distKm = 0, gainM = 0;
+                    for (let i = 1; i < pts.length; i++) {
+                        distKm += haversineKm(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+                        if (pts[i][2] - pts[i - 1][2] > 0.8) gainM += pts[i][2] - pts[i - 1][2];
+                    }
+                    txtTitle.value = ((xml.querySelector('trk > name')?.textContent) || f.name.replace(/\.gpx$/i, '')).toUpperCase().slice(0, 26);
+                    txtDist.value = `${distKm.toFixed(2)} KM`;
+                    txtElev.value = `${Math.round(gainM)} M`;
+                    if (firstTime && lastTime && lastTime > firstTime) {
+                        const sec = Math.floor((lastTime - firstTime) / 1000);
+                        txtTime.value = `${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+                    }
+                    await loadRoute(pts.filter((_, i) => i % Math.max(1, Math.floor(pts.length / 300)) === 0 || i === pts.length - 1));
                 }
             };
             r.readAsText(f);
@@ -539,7 +713,8 @@
         document.querySelectorAll('.swatch').forEach(s => s.addEventListener('click', () => {
             const { slot, color } = s.dataset;
             document.querySelectorAll(`.swatch[data-slot="${slot}"]`).forEach(x => x.classList.remove('active')); s.classList.add('active');
-            if (slot === 'base') matBase.color.set(color); if (slot === 'route') matRoute.color.set(color);
+            if (slot === 'base') { matBase.color.set(color); matCity.color.set(color); }
+            if (slot === 'route') matRoute.color.set(color);
         }));
         waterColor.addEventListener('input', e => matWater.color.set(e.target.value));
         natureColor.addEventListener('input', e => matNature.color.set(e.target.value));
@@ -550,7 +725,7 @@
         txtElev.addEventListener('input', () => { txtElev.value = normalizeElevText(txtElev.value); rebuild(); });
         ['togWater','togNature','togCity','txtTitle','txtDist','txtTime','txtRunner','txtDate'].forEach(id => document.getElementById(id).addEventListener('input', rebuild));
         recipeBtn.addEventListener('click', sendRecipe);
-        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.2.png'; a.click(); });
+        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.3.png'; a.click(); });
 
         window.addEventListener('resize', () => { camera.aspect = viewer.clientWidth / viewer.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(viewer.clientWidth, viewer.clientHeight); });
         (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
