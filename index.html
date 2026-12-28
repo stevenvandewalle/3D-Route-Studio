@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Route Plaque Studio v3.6.6</title>
+    <title>3D Route Plaque Studio v3.6.7</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { display: flex; height: 100vh; background: #0f172a; color: #f8fafc; overflow: hidden; }
 
         #sidebar {
-            width: 405px; background: #1e293b; padding: 14px 16px;
+            width: 412px; background: #1e293b; padding: 14px 16px;
             display: flex; flex-direction: column; gap: 9px;
             border-right: 1px solid #334155; overflow-y: auto; z-index: 10;
         }
@@ -60,18 +60,33 @@
 
         .color-row {
             display: flex; align-items: center; justify-content: space-between;
-            background: #0f172a; padding: 5px 8px; border-radius: 6px; gap: 6px; font-size: 0.73rem;
+            background: #0f172a; padding: 6px 8px; border-radius: 6px; gap: 6px; font-size: 0.73rem;
         }
         .color-row.disabled-layer { opacity: 0.42; pointer-events: none; }
         .part-label { color: #e2e8f0; font-weight: 500; white-space: nowrap; }
-        .swatches { display: flex; gap: 5px; align-items: center; }
+        .swatches { display: flex; gap: 6px; align-items: center; }
+
+        /* HOOG-CONTRAST KLEURSELECTIE MET VINKJE + DUBBELE WIT/DONKERE RING */
         .swatch {
-            width: 20px; height: 20px; border-radius: 50%; border: 2px solid #475569;
-            cursor: pointer; position: relative; transition: transform 0.1s, opacity 0.15s;
+            width: 22px; height: 22px; border-radius: 50%;
+            border: 1.5px solid #475569;
+            cursor: pointer; position: relative;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 0.74rem; font-weight: 900; line-height: 1;
+            color: transparent;
+            transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.15s;
+            padding: 0;
         }
-        .swatch:hover:not(.locked) { transform: scale(1.13); }
-        .swatch.active { border-color: #fc4c02; box-shadow: 0 0 0 2px rgba(252, 76, 2, 0.45); }
-        .swatch.locked { opacity: 0.2; cursor: not-allowed; }
+        .swatch:hover:not(.locked) { transform: scale(1.14); border-color: #cbd5e1; }
+        .swatch.active {
+            transform: scale(1.16);
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 0 2.5px #ffffff, 0 2px 6px rgba(0, 0, 0, 0.65);
+            z-index: 2;
+        }
+        .swatch.active.light-ink { color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+        .swatch.active.dark-ink  { color: #0f172a; text-shadow: 0 1px 1px rgba(255,255,255,0.6); }
+        .swatch.locked { opacity: 0.18; cursor: not-allowed; }
         .ams-hint { font-size: 0.69rem; color: #94a3b8; line-height: 1.3; }
 
         .actions { margin-top: auto; display: flex; gap: 6px; padding-top: 4px; }
@@ -99,8 +114,8 @@
 <body>
     <aside id="sidebar">
         <div>
-            <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="pill">v3.6.6</span></div>
-            <p class="sub">Route &amp; Tekst apart · 7 PLA-kleuren incl. Oranje (max. 4 spoelen)</p>
+            <div class="title-row"><h1>3D Route Plaque Studio</h1><span class="pill">v3.6.7</span></div>
+            <p class="sub">Duidelijke kleurvinkjes · Echte beweegtijd uit GPX (max. 4 spoelen)</p>
         </div>
 
         <div class="group">
@@ -143,19 +158,19 @@
                     <button type="button" id="resetColorsBtn" class="reset-btn" title="Herstel standaard kleuren">↺ Reset</button>
                 </span>
             </label>
-            <div id="paletteContainer" style="display:flex; flex-direction:column; gap:4px;"></div>
+            <div id="paletteContainer" style="display:flex; flex-direction:column; gap:5px;"></div>
             <div id="amsHint" class="ams-hint">Kies vrij uit Wit, Nude, Geel, Oranje, Blauw, Groen en Zwart (max. 4 kleuren tegelijk).</div>
         </div>
 
         <div class="group">
-            <label><span>5. Tekst &amp; 3D-icoontjes (altijd aan)</span></label>
+            <label><span>5. Tekst &amp; 3D-icoontjes (tijd leeg = geen tijd)</span></label>
             <div class="text-grid">
-                <input type="text" id="txtTitle" class="full" value="MORNING RUN">
-                <input type="text" id="txtDist" value="20.96 KM">
-                <input type="text" id="txtTime" value="01:44:46">
-                <input type="text" id="txtElev" class="full" value="34 M">
-                <input type="text" id="txtRunner" value="S. VANDEWALLE">
-                <input type="text" id="txtDate" value="11 OKTOBER 2026">
+                <input type="text" id="txtTitle" class="full" value="MORNING RUN" placeholder="Titel">
+                <input type="text" id="txtDist" value="20.96 KM" placeholder="Afstand">
+                <input type="text" id="txtTime" value="01:44:46" placeholder="Tijd (bijv. 01:42:10)">
+                <input type="text" id="txtElev" class="full" value="34 M" placeholder="Hoogtemeters">
+                <input type="text" id="txtRunner" value="S. VANDEWALLE" placeholder="Naam atleet">
+                <input type="text" id="txtDate" value="11 OKTOBER 2026" placeholder="Datum">
             </div>
         </div>
 
@@ -175,16 +190,16 @@
         import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 
         // =====================================================================
-        // BESCHIKBARE PLA-KLEUREN (7 SPOELEN, MAX 4 UNIEKE TEGELIJK ACTIEF)
+        // BESCHIKBARE PLA-KLEUREN (MET CONTRAST-VINKJE PER KLEUR)
         // =====================================================================
         const PLA_COLORS = [
-            { id: 'wit',    label: 'Wit',    hex: '#f4f3ef' },
-            { id: 'nude',   label: 'Nude',   hex: '#dfc8b2' },
-            { id: 'geel',   label: 'Geel',   hex: '#eab308' },
-            { id: 'oranje', label: 'Oranje', hex: '#fc4c02' },
-            { id: 'blauw',  label: 'Blauw',  hex: '#2563eb' },
-            { id: 'groen',  label: 'Groen',  hex: '#2e7d32' },
-            { id: 'zwart',  label: 'Zwart',  hex: '#222225' }
+            { id: 'wit',    label: 'Wit',    hex: '#f4f3ef', lightBg: true },
+            { id: 'nude',   label: 'Nude',   hex: '#dfc8b2', lightBg: true },
+            { id: 'geel',   label: 'Geel',   hex: '#eab308', lightBg: true },
+            { id: 'oranje', label: 'Oranje', hex: '#fc4c02', lightBg: false },
+            { id: 'blauw',  label: 'Blauw',  hex: '#2563eb', lightBg: false },
+            { id: 'groen',  label: 'Groen',  hex: '#2e7d32', lightBg: false },
+            { id: 'zwart',  label: 'Zwart',  hex: '#222225', lightBg: false }
         ];
 
         const PARTS = [
@@ -206,7 +221,6 @@
         };
 
         const selectedColorByPart = { ...DEFAULT_PART_COLORS };
-
         const getColorObj = (id) => PLA_COLORS.find(c => c.id === id) || PLA_COLORS[0];
 
         function isPartEnabled(partKey) {
@@ -226,7 +240,7 @@
         }
 
         // =====================================================================
-        // THREE.JS SCENE & MATERIALEN (APART MATERIAAL VOOR ROUTE ÉN TEKST)
+        // THREE.JS SCENE & MATERIALEN
         // =====================================================================
         const viewer = document.getElementById('viewer');
         const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0f172a);
@@ -269,7 +283,6 @@
             const container = document.getElementById('paletteContainer');
             container.innerHTML = '';
 
-            // Als een eerder uitgeschakelde laag weer aangezet wordt en >4 kleuren zou veroorzaken, koppel die veilig aan de basiskleur
             if (getActiveUniqueColorIds().size > 4) {
                 for (const p of ['city', 'nature', 'water']) {
                     if (isPartEnabled(p) && getActiveUniqueColorIds().size > 4) {
@@ -303,7 +316,6 @@
 
                 const swatchWrap = document.createElement('div');
                 swatchWrap.className = 'swatches';
-
                 const otherUsed = getActiveUniqueColorIds(part.key);
 
                 for (const col of PLA_COLORS) {
@@ -311,9 +323,11 @@
                     btn.type = 'button';
                     const isSelected = selectedColorByPart[part.key] === col.id;
                     const wouldExceed4 = !otherUsed.has(col.id) && otherUsed.size >= 4;
+                    const inkClass = col.lightBg ? ' dark-ink' : ' light-ink';
 
-                    btn.className = 'swatch' + (isSelected ? ' active' : '') + (wouldExceed4 ? ' locked' : '');
+                    btn.className = 'swatch' + (isSelected ? (' active' + inkClass) : '') + (wouldExceed4 ? ' locked' : '');
                     btn.style.background = col.hex;
+                    btn.textContent = isSelected ? '✓' : '';
                     btn.title = wouldExceed4
                         ? `${col.label} (vergrendeld: max. 4 kleuren bereikt)`
                         : `${part.label}: ${col.label}`;
@@ -507,8 +521,66 @@
         }
 
         // =====================================================================
-        // HOOGTEMETERS & BOUNDS
+        // HOOGTEMETERS, BEWEEGTIJD & BOUNDS
         // =====================================================================
+        function haversineKm(lat1, lon1, lat2, lon2) {
+            const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function formatSecondsToHMS(totalSec) {
+            const sec = Math.max(0, Math.round(totalSec));
+            const h = Math.floor(sec / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            const s = sec % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        // Berekent echte beweegtijd (moving time) zoals Strava/Garmin:
+        // - filtert lange pauzes (>30s stilstand) en stilstand (<0.5 m/s) eruit
+        // - valt netjes terug op elapsed time als het een grof gesamplede track is
+        // - geeft null terug als de GPX helemaal geen <time>-stempels bevat (bijv. een geplande route)
+        function computeAccurateDuration(rawPtsWithTime) {
+            let validTimestamps = 0;
+            for (const p of rawPtsWithTime) {
+                if (p[3] !== null) validTimestamps++;
+            }
+            if (validTimestamps < 2) return null;
+
+            let firstTs = null, lastTs = null;
+            let movingMs = 0;
+            let prev = null;
+
+            for (const curr of rawPtsWithTime) {
+                if (curr[3] === null) continue;
+                if (firstTs === null) firstTs = curr[3];
+                lastTs = curr[3];
+
+                if (prev !== null) {
+                    const dtSec = (curr[3] - prev[3]) / 1000;
+                    if (dtSec > 0) {
+                        const distM = haversineKm(prev[0], prev[1], curr[0], curr[1]) * 1000;
+                        const speedMps = distM / dtSec;
+                        // Tel interval mee als er bewogen wordt (>= 0.45 m/s ~ 1.6 km/u) en het geen grote pauze-sprong (> 120s zonder evenredige afstand) is
+                        if (dtSec <= 120 && speedMps >= 0.45) {
+                            movingMs += (curr[3] - prev[3]);
+                        } else if (dtSec > 120 && speedMps >= 1.2) {
+                            // Grove GPS-intervallen tijdens beweging wel gewoon meetellen
+                            movingMs += (curr[3] - prev[3]);
+                        }
+                    }
+                }
+                prev = curr;
+            }
+
+            const elapsedSec = (lastTs - firstTs) / 1000;
+            if (elapsedSec <= 0) return null;
+            const movingSec = movingMs / 1000;
+            const chosenSec = movingSec > elapsedSec * 0.15 ? movingSec : elapsedSec;
+            return formatSecondsToHMS(chosenSec);
+        }
+
         function computeAccurateElevationGain(rawPts) {
             let nonZeroCount = 0;
             for (const p of rawPts) if (Math.abs(p[2]) > 0.01) nonZeroCount++;
@@ -746,7 +818,7 @@
         }
 
         // =====================================================================
-        // 3D GEOMETRIE BUILDERS (INCL. VLAK INGEBED LINT VOOR ROUTE & WATER)
+        // 3D GEOMETRIE BUILDERS
         // =====================================================================
         function polyAreaXZ(pts) {
             let a = 0;
@@ -1115,7 +1187,7 @@
                 });
             }
 
-            // 4. Vlak ingebed parcours (gebruikt mats.route)
+            // 4. Vlak ingebed parcours
             const FLUSH_LIFT = 0.12;
             clipPolylineToMapShape(state.points.map(([la, lo]) => rawToXZ(la, lo)), m, INSET).forEach(seg => {
                 const rawYs = new Float32Array(seg.length);
@@ -1141,7 +1213,7 @@
                 if (rGeo) root.add(new THREE.Mesh(rGeo, mats.route));
             });
 
-            // 5. Tekst & 3D-icoontjes (gebruikt nu apart mats.text!)
+            // 5. Tekst & 3D-icoontjes
             const frameSpanZ = m.textMaxZ - m.textMinZ;
             const zTitle = m.textMinZ + frameSpanZ * 0.25;
             const zStats = m.textMinZ + frameSpanZ * 0.54;
@@ -1179,7 +1251,7 @@
             }));
 
             const payload = {
-                schema: 'route-plaque-recipe/v1.2',
+                schema: 'route-plaque-recipe/v1.3',
                 gpx_filename: state.gpxName,
                 shape: state.shape,
                 size_mm: state.sizeMm,
@@ -1228,10 +1300,15 @@
             setBadge('Klaar', 'ok');
         }
 
-        function haversineKm(lat1, lon1, lat2, lon2) {
-            const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
-            const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        // Namespace-onafhankelijke XML helper voor alle soorten Strava / Garmin / Komoot GPX-bestanden
+        function getChildTextByLocalName(parentEl, localName) {
+            for (let i = 0; i < parentEl.children.length; i++) {
+                const ch = parentEl.children[i];
+                if (ch.localName === localName || ch.tagName.toLowerCase().endsWith(localName)) {
+                    return ch.textContent ? ch.textContent.trim() : null;
+                }
+            }
+            return null;
         }
 
         document.getElementById('gpxInput').addEventListener('change', e => {
@@ -1239,39 +1316,74 @@
             const r = new FileReader();
             r.onload = async ev => {
                 const xml = new DOMParser().parseFromString(ev.target.result, 'text/xml');
-                const trkpts = Array.from(xml.getElementsByTagName('trkpt'));
-                let firstTime = null, lastTime = null;
-                const pts = [];
-                for (const p of trkpts) {
+                // Ondersteunt zowel activiteiten (<trkpt>) als geplande routes (<rtept>), ongeacht XML-namespaces
+                let ptNodes = Array.from(xml.getElementsByTagNameNS('*', 'trkpt'));
+                if (!ptNodes.length) ptNodes = Array.from(xml.getElementsByTagName('trkpt'));
+                if (!ptNodes.length) ptNodes = Array.from(xml.getElementsByTagNameNS('*', 'rtept'));
+                if (!ptNodes.length) ptNodes = Array.from(xml.getElementsByTagName('rtept'));
+
+                let firstDate = null;
+                const rawWithTime = [];
+
+                for (const p of ptNodes) {
                     const lat = parseFloat(p.getAttribute('lat')), lon = parseFloat(p.getAttribute('lon'));
                     if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
-                    const eleNode = p.getElementsByTagName('ele')[0];
-                    const ele = eleNode ? parseFloat(eleNode.textContent) : 0;
-                    const tNode = p.getElementsByTagName('time')[0];
-                    if (tNode) { const d = new Date(tNode.textContent); if (!Number.isNaN(d.getTime())) { if (!firstTime) firstTime = d; lastTime = d; } }
-                    pts.push([lat, lon, Number.isNaN(ele) ? 0 : ele]);
+
+                    const eleTxt = getChildTextByLocalName(p, 'ele');
+                    const ele = eleTxt !== null ? parseFloat(eleTxt) : 0;
+
+                    const timeTxt = getChildTextByLocalName(p, 'time');
+                    let ts = null;
+                    if (timeTxt) {
+                        const d = new Date(timeTxt);
+                        if (!Number.isNaN(d.getTime())) {
+                            ts = d.getTime();
+                            if (!firstDate) firstDate = d;
+                        }
+                    }
+                    rawWithTime.push([lat, lon, Number.isNaN(ele) ? 0 : ele, ts]);
                 }
-                if (pts.length > 1) {
+
+                // Fallback datum uit <metadata><time> als een geplande route geen punt-tijden heeft
+                if (!firstDate) {
+                    const metaTime = xml.querySelector('metadata > time')?.textContent;
+                    if (metaTime) {
+                        const md = new Date(metaTime.trim());
+                        if (!Number.isNaN(md.getTime())) firstDate = md;
+                    }
+                }
+
+                if (rawWithTime.length > 1) {
                     let distKm = 0;
-                    for (let i = 1; i < pts.length; i++) distKm += haversineKm(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
-                    const elevInfo = computeAccurateElevationGain(pts);
+                    for (let i = 1; i < rawWithTime.length; i++) {
+                        distKm += haversineKm(rawWithTime[i - 1][0], rawWithTime[i - 1][1], rawWithTime[i][0], rawWithTime[i][1]);
+                    }
+                    const elevInfo = computeAccurateElevationGain(rawWithTime);
                     state.hasGpxEle = elevInfo.hasEle;
 
-                    txtTitle.value = ((xml.querySelector('trk > name')?.textContent) || f.name.replace(/\.gpx$/i, '')).toUpperCase().slice(0, 26);
+                    // Naam uit <trk><name>, <rte><name> of <metadata><name>, anders bestandsnaam
+                    const trkName = xml.querySelector('trk > name')?.textContent ||
+                                    xml.querySelector('rte > name')?.textContent ||
+                                    xml.querySelector('metadata > name')?.textContent ||
+                                    f.name.replace(/\.gpx$/i, '');
+
+                    txtTitle.value = trkName.trim().toUpperCase().slice(0, 26);
                     txtDist.value = `${distKm.toFixed(2)} KM`;
                     if (elevInfo.hasEle) txtElev.value = `${elevInfo.gainM} M`;
 
-                    if (firstTime && lastTime && lastTime > firstTime) {
-                        const sec = Math.floor((lastTime - firstTime) / 1000);
-                        txtTime.value = `${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-                    }
-                    if (firstTime) {
+                    // Bereken echte beweegtijd uit GPX, of maak het tijdveld leeg als de GPX geen timestamps bevat!
+                    const computedDuration = computeAccurateDuration(rawWithTime);
+                    txtTime.value = computedDuration || '';
+                    txtTime.placeholder = computedDuration ? 'Tijd' : 'Geen tijd in GPX (zelf invullen mag)';
+
+                    if (firstDate) {
                         const months = ['JANUARI','FEBRUARI','MAART','APRIL','MEI','JUNI','JULI','AUGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DECEMBER'];
-                        txtDate.value = `${firstTime.getDate()} ${months[firstTime.getMonth()]} ${firstTime.getFullYear()}`;
+                        txtDate.value = `${firstDate.getDate()} ${months[firstDate.getMonth()]} ${firstDate.getFullYear()}`;
                     }
 
                     state.lastOsmBounds = null;
-                    const sampled = pts.filter((_, i) => i % Math.max(1, Math.floor(pts.length / 320)) === 0 || i === pts.length - 1);
+                    const ptsOnly = rawWithTime.map(([la, lo, el]) => [la, lo, el]);
+                    const sampled = ptsOnly.filter((_, i) => i % Math.max(1, Math.floor(ptsOnly.length / 320)) === 0 || i === ptsOnly.length - 1);
                     await loadRoute(sampled, true);
                 }
             };
@@ -1298,7 +1410,7 @@
         ['txtTitle','txtDist','txtTime','txtRunner','txtDate'].forEach(id => document.getElementById(id).addEventListener('input', rebuild));
 
         recipeBtn.addEventListener('click', sendRecipe);
-        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.6.png'; a.click(); });
+        pngBtn.addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'preview-v3.6.7.png'; a.click(); });
 
         window.addEventListener('resize', () => { camera.aspect = viewer.clientWidth / viewer.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(viewer.clientWidth, viewer.clientHeight); });
 
